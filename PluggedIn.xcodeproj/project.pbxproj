@@ -1,0 +1,538 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		504C47000000000000000001 /* ManageFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 504C47000000000000000002 /* ManageFeature */; };
+		504C47000000000000000003 /* PluggedInCore in Frameworks */ = {isa = PBXBuildFile; productRef = 504C47000000000000000004 /* PluggedInCore */; };
+		504C47000000000000000005 /* RDPEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 504C47000000000000000006 /* RDPEngine */; };
+		504C47000000000000000007 /* ScreenFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 504C47000000000000000008 /* ScreenFeature */; };
+		504C47000000000000000009 /* SecureStore in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000A /* SecureStore */; };
+		504C4700000000000000000B /* SSHTransport in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000C /* SSHTransport */; };
+		504C4700000000000000000D /* TerminalFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000E /* TerminalFeature */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		504C4700000000000000000F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504C47000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504C47000000000000000011;
+			remoteInfo = PluggedIn;
+		};
+		504C47000000000000000012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504C47000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504C47000000000000000011;
+			remoteInfo = PluggedIn;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		504C47000000000000000013 /* PluggedIn.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PluggedIn.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		504C47000000000000000014 /* PluggedInTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PluggedInTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		504C47000000000000000015 /* PluggedInUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PluggedInUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		504C47000000000000000016 /* PluggedIn.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = PluggedIn.xctestplan; sourceTree = "<group>"; };
+		504C470000000000000000A0 /* ManageFeature */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = ManageFeature; sourceTree = "<group>"; };
+		504C470000000000000000A1 /* PluggedInCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = PluggedInCore; sourceTree = "<group>"; };
+		504C470000000000000000A2 /* RDPEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = RDPEngine; sourceTree = "<group>"; };
+		504C470000000000000000A3 /* ScreenFeature */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = ScreenFeature; sourceTree = "<group>"; };
+		504C470000000000000000A4 /* SecureStore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = SecureStore; sourceTree = "<group>"; };
+		504C470000000000000000A5 /* SSHTransport */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = SSHTransport; sourceTree = "<group>"; };
+		504C470000000000000000A6 /* TerminalFeature */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TerminalFeature; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		504C47000000000000000017 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		504C47000000000000000018 /* PluggedIn */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PluggedIn;
+			sourceTree = "<group>";
+		};
+		504C47000000000000000019 /* PluggedInTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PluggedInTests;
+			sourceTree = "<group>";
+		};
+		504C4700000000000000001A /* PluggedInUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PluggedInUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		504C4700000000000000001B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				504C47000000000000000001 /* ManageFeature in Frameworks */,
+				504C47000000000000000003 /* PluggedInCore in Frameworks */,
+				504C47000000000000000005 /* RDPEngine in Frameworks */,
+				504C47000000000000000007 /* ScreenFeature in Frameworks */,
+				504C47000000000000000009 /* SecureStore in Frameworks */,
+				504C4700000000000000000B /* SSHTransport in Frameworks */,
+				504C4700000000000000000D /* TerminalFeature in Frameworks */,
+			);
+		};
+		504C4700000000000000001C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		504C4700000000000000001D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		504C4700000000000000001E = {
+			isa = PBXGroup;
+			children = (
+				504C470000000000000000B4 /* Packages */,
+				504C47000000000000000018 /* PluggedIn */,
+				504C47000000000000000019 /* PluggedInTests */,
+				504C4700000000000000001A /* PluggedInUITests */,
+				504C47000000000000000017 /* Config */,
+				504C47000000000000000016 /* PluggedIn.xctestplan */,
+				504C4700000000000000001F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		504C4700000000000000001F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				504C47000000000000000013 /* PluggedIn.app */,
+				504C47000000000000000014 /* PluggedInTests.xctest */,
+				504C47000000000000000015 /* PluggedInUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		504C470000000000000000B4 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				504C470000000000000000A0 /* ManageFeature */,
+				504C470000000000000000A1 /* PluggedInCore */,
+				504C470000000000000000A2 /* RDPEngine */,
+				504C470000000000000000A3 /* ScreenFeature */,
+				504C470000000000000000A4 /* SecureStore */,
+				504C470000000000000000A5 /* SSHTransport */,
+				504C470000000000000000A6 /* TerminalFeature */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		504C47000000000000000011 /* PluggedIn */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 504C47000000000000000020 /* Build configuration list for PBXNativeTarget "PluggedIn" */;
+			buildPhases = (
+				504C47000000000000000021 /* Sources */,
+				504C4700000000000000001B /* Frameworks */,
+				504C47000000000000000022 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				504C47000000000000000018 /* PluggedIn */,
+			);
+			name = PluggedIn;
+			packageProductDependencies = (
+				504C47000000000000000002 /* ManageFeature */,
+				504C47000000000000000004 /* PluggedInCore */,
+				504C47000000000000000006 /* RDPEngine */,
+				504C47000000000000000008 /* ScreenFeature */,
+				504C4700000000000000000A /* SecureStore */,
+				504C4700000000000000000C /* SSHTransport */,
+				504C4700000000000000000E /* TerminalFeature */,
+			);
+			productName = PluggedIn;
+			productReference = 504C47000000000000000013 /* PluggedIn.app */;
+			productType = "com.apple.product-type.application";
+		};
+		504C47000000000000000023 /* PluggedInTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 504C47000000000000000024 /* Build configuration list for PBXNativeTarget "PluggedInTests" */;
+			buildPhases = (
+				504C47000000000000000025 /* Sources */,
+				504C4700000000000000001C /* Frameworks */,
+				504C47000000000000000026 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				504C47000000000000000027 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				504C47000000000000000019 /* PluggedInTests */,
+			);
+			name = PluggedInTests;
+			packageProductDependencies = (
+			);
+			productName = PluggedInTests;
+			productReference = 504C47000000000000000014 /* PluggedInTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		504C47000000000000000028 /* PluggedInUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 504C47000000000000000029 /* Build configuration list for PBXNativeTarget "PluggedInUITests" */;
+			buildPhases = (
+				504C4700000000000000002A /* Sources */,
+				504C4700000000000000001D /* Frameworks */,
+				504C4700000000000000002B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				504C4700000000000000002C /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				504C4700000000000000001A /* PluggedInUITests */,
+			);
+			name = PluggedInUITests;
+			packageProductDependencies = (
+			);
+			productName = PluggedInUITests;
+			productReference = 504C47000000000000000015 /* PluggedInUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		504C47000000000000000010 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					504C47000000000000000011 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					504C47000000000000000023 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = 504C47000000000000000011;
+					};
+					504C47000000000000000028 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = 504C47000000000000000011;
+					};
+				};
+			};
+			buildConfigurationList = 504C4700000000000000002D /* Build configuration list for PBXProject "PluggedIn" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 504C4700000000000000001E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				504C4700000000000000002E /* XCLocalSwiftPackageReference "Packages/ManageFeature" */,
+				504C4700000000000000002F /* XCLocalSwiftPackageReference "Packages/PluggedInCore" */,
+				504C47000000000000000030 /* XCLocalSwiftPackageReference "Packages/RDPEngine" */,
+				504C47000000000000000031 /* XCLocalSwiftPackageReference "Packages/ScreenFeature" */,
+				504C47000000000000000032 /* XCLocalSwiftPackageReference "Packages/SecureStore" */,
+				504C47000000000000000033 /* XCLocalSwiftPackageReference "Packages/SSHTransport" */,
+				504C47000000000000000034 /* XCLocalSwiftPackageReference "Packages/TerminalFeature" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 504C4700000000000000001F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				504C47000000000000000011 /* PluggedIn */,
+				504C47000000000000000023 /* PluggedInTests */,
+				504C47000000000000000028 /* PluggedInUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		504C47000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		504C47000000000000000026 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		504C4700000000000000002B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		504C47000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		504C47000000000000000025 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		504C4700000000000000002A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		504C47000000000000000027 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504C47000000000000000011 /* PluggedIn */;
+			targetProxy = 504C4700000000000000000F /* PBXContainerItemProxy */;
+		};
+		504C4700000000000000002C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504C47000000000000000011 /* PluggedIn */;
+			targetProxy = 504C47000000000000000012 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		504C47000000000000000035 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 504C47000000000000000017 /* Config */;
+			baseConfigurationReferenceRelativePath = Shared.xcconfig;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		504C47000000000000000036 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 504C47000000000000000017 /* Config */;
+			baseConfigurationReferenceRelativePath = Shared.xcconfig;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		504C47000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Plugged In";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the pairing code a computer shows.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock the key that logs in to your computers.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to computers on your own network.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		504C47000000000000000038 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Plugged In";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the pairing code a computer shows.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock the key that logs in to your computers.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to computers on your own network.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		504C47000000000000000039 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PluggedIn.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PluggedIn";
+			};
+			name = Debug;
+		};
+		504C4700000000000000003A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PluggedIn.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PluggedIn";
+			};
+			name = Release;
+		};
+		504C4700000000000000003B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PluggedIn;
+			};
+			name = Debug;
+		};
+		504C4700000000000000003C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_IDENTIFIER).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PluggedIn;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		504C4700000000000000002D /* Build configuration list for PBXProject "PluggedIn" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504C47000000000000000035 /* Debug */,
+				504C47000000000000000036 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		504C47000000000000000020 /* Build configuration list for PBXNativeTarget "PluggedIn" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504C47000000000000000037 /* Debug */,
+				504C47000000000000000038 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		504C47000000000000000024 /* Build configuration list for PBXNativeTarget "PluggedInTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504C47000000000000000039 /* Debug */,
+				504C4700000000000000003A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		504C47000000000000000029 /* Build configuration list for PBXNativeTarget "PluggedInUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504C4700000000000000003B /* Debug */,
+				504C4700000000000000003C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		504C4700000000000000002E /* XCLocalSwiftPackageReference "Packages/ManageFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ManageFeature;
+		};
+		504C4700000000000000002F /* XCLocalSwiftPackageReference "Packages/PluggedInCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PluggedInCore;
+		};
+		504C47000000000000000030 /* XCLocalSwiftPackageReference "Packages/RDPEngine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/RDPEngine;
+		};
+		504C47000000000000000031 /* XCLocalSwiftPackageReference "Packages/ScreenFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ScreenFeature;
+		};
+		504C47000000000000000032 /* XCLocalSwiftPackageReference "Packages/SecureStore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SecureStore;
+		};
+		504C47000000000000000033 /* XCLocalSwiftPackageReference "Packages/SSHTransport" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SSHTransport;
+		};
+		504C47000000000000000034 /* XCLocalSwiftPackageReference "Packages/TerminalFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/TerminalFeature;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		504C47000000000000000002 /* ManageFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManageFeature;
+		};
+		504C47000000000000000004 /* PluggedInCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PluggedInCore;
+		};
+		504C47000000000000000006 /* RDPEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RDPEngine;
+		};
+		504C47000000000000000008 /* ScreenFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ScreenFeature;
+		};
+		504C4700000000000000000A /* SecureStore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SecureStore;
+		};
+		504C4700000000000000000C /* SSHTransport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SSHTransport;
+		};
+		504C4700000000000000000E /* TerminalFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalFeature;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 504C47000000000000000010 /* Project object */;
+}

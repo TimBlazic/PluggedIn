@@ -1,0 +1,4 @@
+// Copy this file to Local.xcconfig to run the app on your own iPhone.
+
+DEVELOPMENT_TEAM = ABCDE12345
+APP_BUNDLE_IDENTIFIER = com.example.PluggedIn

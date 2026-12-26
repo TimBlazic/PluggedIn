@@ -1,0 +1,53 @@
+import XCTest
+
+nonisolated final class ComputerListUITests: XCTestCase {
+    @MainActor
+    func testAddsAndDeletesAComputer() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        app.buttons["Add computer"].tap()
+        fill("Name", with: "Studio", in: app)
+        fill("Address", with: "studio.example.ts.net", in: app)
+        fill("User name", with: "ana", in: app)
+        app.buttons["Save"].tap()
+
+        let computer = app.staticTexts["Studio"]
+        XCTAssertTrue(computer.waitForExistence(timeout: 5))
+        computer.tap()
+
+        app.buttons["Delete computer"].tap()
+        let confirm = app.buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+        XCTAssertFalse(computer.exists)
+    }
+
+    @MainActor
+    func testAnOpenFormStillWorksAfterReturningToTheApp() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        app.buttons["Add computer"].tap()
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func fill(_ field: String, with text: String, in app: XCUIApplication) {
+        let textField = app.textFields[field]
+        XCTAssertTrue(textField.waitForExistence(timeout: 5))
+        textField.tap()
+        textField.typeText(text)
+    }
+}
