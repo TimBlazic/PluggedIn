@@ -13,8 +13,11 @@ Packages/RDPEngine/Scripts/build-freerdp.sh
 ```
 
 It downloads pinned releases, checks their SHA-256, builds them for iPhone and the arm64 simulator, and writes
-`Artifacts/FreeRDP.xcframework`. `Package.swift` picks it up from there; if Xcode doesn't notice, choose File >
-Packages > Reset Package Caches. `JOBS` limits the processor cores and `FREERDP_BUILD_DIR` moves the build folder.
+`Artifacts/FreeRDP.xcframework`. `Package.swift` picks it up from there. If Xcode still uses the package description
+from before, choose File > Packages > Reset Package Caches. For `xcodebuild`, set an environment variable to a value it
+hasn't seen, such as `FREERDP_BUILT=$(date +%s)`.
+
+`JOBS` limits the processor cores and `FREERDP_BUILD_DIR` moves the build folder.
 
 **A release of the app must be built after this script.** Otherwise it ships without RDP. Run `RDPEngineTests` first:
 they fail if FreeRDP is built but Xcode left it out.
