@@ -32,7 +32,6 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    header
                     content
                     if !isSearching {
                         Button("Licenses") { path = [.licenses] }
@@ -42,8 +41,11 @@ struct HomeView: View {
                             .padding(.horizontal, 24)
                     }
                 }
+                .padding(.top, 18)
                 .padding(.bottom, 30)
             }
+            .safeAreaBar(edge: .top) { header.padding(.bottom, 8) }
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .background(.page)
             .refreshable { await home.refresh() }
             .toolbar(.hidden, for: .navigationBar)
