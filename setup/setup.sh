@@ -295,6 +295,11 @@ gnome_rdp_port() {
         END { if (enabled) print port ? port : 3389; else exit 1 }'
 }
 
+# It answers on the same port as Screen Sharing and replaces it.
+remote_management_is_on() {
+    grep -qs enabled "/Library/Application Support/Apple/Remote Desktop/RemoteManagement.launchd"
+}
+
 find_screen() {
     if [ "$SYSTEM" = macos ]; then
         if ! port_is_open 5900; then
@@ -302,6 +307,9 @@ find_screen() {
                 "Turn on Screen Sharing in System Settings > General > Sharing. macOS lets only you do this." >&2 ||
                 return 0
             remember screen
+        fi
+        if remote_management_is_on; then
+            warn "Remote Management is on. It refuses accounts without their own permissions there, even with the right password. If the app can't log in to the screen, turn it off and turn on Screen Sharing in System Settings > General > Sharing."
         fi
         echo vnc:5900
     elif command -v grdctl >/dev/null; then
