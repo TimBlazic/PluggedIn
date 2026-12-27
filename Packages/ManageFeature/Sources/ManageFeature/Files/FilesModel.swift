@@ -34,6 +34,8 @@ final class FilesModel {
         didSet { oldValue?.discard() }
     }
     private(set) var folder: RemotePath?
+    /// The folders the owner came through, the latest last.
+    private(set) var trail: [RemotePath] = []
     private(set) var isLoading = false
     private(set) var problem: Problem?
     private(set) var transfer: Transfer?
@@ -85,6 +87,20 @@ final class FilesModel {
         await show(home)
     }
 
+    func goBack() async {
+        guard let last = trail.last else { return }
+        await show(last)
+    }
+
+    /// Returning to a folder on the trail forgets everything after it, so going back never runs in circles.
+    private func updateTrail(movingTo path: RemotePath) {
+        if let index = trail.lastIndex(of: path) {
+            trail.removeSubrange(index...)
+        } else if let folder {
+            trail.append(folder)
+        }
+    }
+
     /// Shows a folder. `nil` means the home folder.
     func show(_ target: RemotePath?) async {
         loadID += 1
@@ -103,12 +119,17 @@ final class FilesModel {
             guard id == loadID else { return }
             // The list came from the computer, so keep only what is really in this folder.
             files = contents.filter { $0.path.parent == path }
-            if folder != path { search = "" }
+            if folder != path {
+                search = ""
+                updateTrail(movingTo: path)
+            }
             folder = path
             problem = nil
         } catch {
             guard id == loadID else { return }
             forgetIfClosed(error)
+            // A deleted folder must not block the way back to the ones before it.
+            if error as? RemoteFileError == .notFound { trail.removeAll { $0 == target } }
             // Keep a folder that is already on screen and explain in an alert.
             if folder == nil {
                 problem = Problem(error, on: hostName)

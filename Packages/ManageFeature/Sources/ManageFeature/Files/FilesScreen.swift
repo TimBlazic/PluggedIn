@@ -15,23 +15,44 @@ struct FilesScreen: View {
     @State private var isChoosingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var name = ""
+    @Environment(\.dismiss) private var dismiss
 
     init(runner: HostRunner) {
         _model = State(initialValue: FilesModel(runner: runner))
     }
 
     var body: some View {
+        browser
+            .alert("New folder", isPresented: $isNamingFolder) {
+                nameField
+                Button("Cancel", role: .cancel) {}
+                Button("Create") { Task { [name] in await model.createFolder(named: name) } }
+            }
+            .alert("Rename", isPresented: Binding(isPresenting: $renamed), presenting: renamed) { file in
+                nameField
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") { Task { [name] in await model.rename(file, to: name) } }
+            }
+            .alert(
+                deleted.map { "Delete \(DisplayText.line($0.path.name, limit: 120))?" } ?? "",
+                isPresented: Binding(isPresenting: $deleted),
+                presenting: deleted
+            ) { file in
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) { Task { await model.delete(file) } }
+            } message: { _ in
+                Text("It's deleted from \(model.hostName) right away and doesn't go to the trash.")
+            }
+            .alert($model.notice)
+    }
+
+    private var browser: some View {
         content
             .navigationTitle(model.folder.map { DisplayText.line($0.name) } ?? "Files")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                Menu("Upload", systemImage: "square.and.arrow.up") {
-                    Button("Photos and Videos", systemImage: "photo") { isChoosingPhotos = true }
-                    Button("Files", systemImage: "folder") { isChoosingFiles = true }
-                }
-                .disabled(model.folder == nil || model.transfer != nil)
-                menu
-            }
+            .navigationBarBackButtonHidden(!model.trail.isEmpty)
+            .toolbar { toolbar }
+            .gesture(EdgeSwipe(isEnabled: !model.trail.isEmpty) { Task { await model.goBack() } })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
                     if let transfer = model.transfer {
@@ -82,33 +103,41 @@ struct FilesScreen: View {
                     Text("Your answer also goes for the other files of this upload that already exist.")
                 }
             }
-            .alert("New folder", isPresented: $isNamingFolder) {
-                nameField
-                Button("Cancel", role: .cancel) {}
-                Button("Create") { Task { [name] in await model.createFolder(named: name) } }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if !model.trail.isEmpty {
+            ToolbarItem(placement: .topBarLeading) { backButton }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu("Upload", systemImage: "square.and.arrow.up") {
+                Button("Photos and Videos", systemImage: "photo") { isChoosingPhotos = true }
+                Button("Files", systemImage: "folder") { isChoosingFiles = true }
             }
-            .alert("Rename", isPresented: Binding(isPresenting: $renamed), presenting: renamed) { file in
-                nameField
-                Button("Cancel", role: .cancel) {}
-                Button("Rename") { Task { [name] in await model.rename(file, to: name) } }
-            }
-            .alert(
-                deleted.map { "Delete \(DisplayText.line($0.path.name, limit: 120))?" } ?? "",
-                isPresented: Binding(isPresenting: $deleted),
-                presenting: deleted
-            ) { file in
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) { Task { await model.delete(file) } }
-            } message: { _ in
-                Text("It's deleted from \(model.hostName) right away and doesn't go to the trash.")
-            }
-            .alert($model.notice)
+            .disabled(model.folder == nil || model.transfer != nil)
+            menu
+        }
     }
 
     private var nameField: some View {
         TextField("Name", text: $name)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+    }
+
+    /// Works like the system's own: a tap goes back one folder, and holding it shows the whole way.
+    private var backButton: some View {
+        Menu {
+            ForEach(model.trail.reversed(), id: \.self) { folder in
+                Button(DisplayText.line(folder.name)) { Task { await model.show(folder) } }
+            }
+            Button(model.hostName) { dismiss() }
+        } label: {
+            Label("Back", systemImage: "chevron.backward")
+        } primaryAction: {
+            Task { await model.goBack() }
+        }
     }
 
     private var menu: some View {
@@ -119,6 +148,7 @@ struct FilesScreen: View {
             }
             Button("Home Folder", systemImage: "house") { Task { await model.showHome() } }
             Toggle("Show Hidden Files", isOn: $model.showsHidden)
+            Button("Close Files", systemImage: "xmark") { dismiss() }
         }
         .disabled(model.folder == nil)
     }
@@ -136,7 +166,7 @@ struct FilesScreen: View {
 
     private var list: some View {
         List {
-            if let parent = model.parent {
+            if let parent = model.parent, parent != model.trail.last {
                 Button {
                     Task { await model.show(parent) }
                 } label: {
@@ -173,6 +203,8 @@ struct FilesScreen: View {
             }
         }
         .quietList()
+        // Every folder starts at its top.
+        .id(model.folder)
         .disabled(model.isLoading)
         .refreshable { await model.refresh() }
     }
@@ -213,6 +245,29 @@ struct FilesScreen: View {
             }
         case .other: break
         }
+    }
+}
+
+/// A swipe from the left edge, which the system offers only together with its own back button.
+private struct EdgeSwipe: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let action: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIScreenEdgePanGestureRecognizer {
+        let recognizer = UIScreenEdgePanGestureRecognizer()
+        recognizer.edges = .left
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        let distance = recognizer.translation(in: recognizer.view).x
+        let speed = recognizer.velocity(in: recognizer.view).x
+        if distance > 80 || (distance > 20 && speed > 500) { action() }
     }
 }
 
