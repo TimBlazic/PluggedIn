@@ -5,7 +5,8 @@ public protocol HostConnecting: Sendable {
     ///
     /// The host key is checked against ``HostTrustStore`` before any credential is offered.
     ///
-    /// - Throws: ``HostTrustError`` or ``HostConnectionError``.
+    /// - Throws: ``HostTrustError``, ``HostConnectionError``, or ``OwnerAuthenticationError`` if this device's key
+    ///   can't be used, for example because the owner cancelled Face ID.
     func connect(to host: Host) async throws -> any HostSession
 }
 

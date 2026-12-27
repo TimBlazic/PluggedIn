@@ -1,7 +1,9 @@
 import Foundation
 
 public protocol CredentialStore: Sendable {
-    /// Returns this device's key, creating it on first use. Signing with it asks for Face ID or the passcode.
+    /// Returns this device's key, creating it on first use.
+    ///
+    /// Asks for Face ID or the passcode, unless the owner already confirmed since the app was last locked.
     func signingKey() async throws -> DeviceSigningKey
 
     func screenCredential(for host: Host.ID) async throws -> ScreenCredential?
@@ -29,6 +31,9 @@ public protocol OwnerAuthenticating: Sendable {
     /// - Parameter reason: Shown in the system prompt.
     /// - Throws: ``OwnerAuthenticationError``
     func authenticate(reason: String) async throws
+
+    /// Makes the next use of a key or password ask again.
+    func lock()
 }
 
 public enum OwnerAuthenticationError: Error, Equatable, Sendable {
