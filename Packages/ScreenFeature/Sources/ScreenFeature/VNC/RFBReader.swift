@@ -1,7 +1,5 @@
 /// Cuts the incoming bytes into the pieces the protocol asks for.
 final class RFBReader {
-    private static let chunkSize = 256 * 1024
-
     private let connection: RFBConnection
     private var buffer: [UInt8] = []
     private var position = 0
@@ -47,7 +45,7 @@ final class RFBReader {
     }
 
     private nonisolated(nonsending) func refill() async throws {
-        buffer = Array(try await connection.receive(atMost: Self.chunkSize))
+        buffer = Array(try await connection.receive())
         position = 0
     }
 }

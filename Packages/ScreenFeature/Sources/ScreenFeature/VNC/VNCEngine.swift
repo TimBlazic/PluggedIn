@@ -31,7 +31,7 @@ final class VNCEngine: ScreenEngine {
     }
 
     func start(over tunnel: any Tunnel, credential: ScreenCredential) async throws {
-        let connection = RFBConnection(port: tunnel.localPort)
+        let connection = RFBConnection(tunnel: tunnel)
         let canStart = state.withLock { state in
             guard case .idle = state.phase else { return false }
             state.phase = .loggingIn(connection)
@@ -42,8 +42,7 @@ final class VNCEngine: ScreenEngine {
         let session = RFBSession(connection: connection)
         do {
             let server = try await withTimeout(loginTimeout) {
-                try await connection.open()
-                return try await session.logIn(credential)
+                try await session.logIn(credential)
             }
             let isStillWanted = state.withLock { state in
                 guard case .loggingIn = state.phase else { return false }

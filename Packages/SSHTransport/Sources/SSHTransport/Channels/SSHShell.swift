@@ -2,20 +2,19 @@ import Foundation
 import NIOCore
 import NIOSSH
 import PluggedInCore
-import Synchronization
 
 struct SSHShell: ShellChannel {
     let output: AsyncThrowingStream<Data, any Error>
 
     private let channel: any Channel
-    private let received: ShellOutput
+    private let received: ChannelOutput
 
     static func open(
         over connection: SSHConnection,
         platform: HostPlatform,
         size: TerminalSize
     ) async throws -> SSHShell {
-        let received = ShellOutput()
+        let received = ChannelOutput()
         let started = Deferred<Void>()
         let channel = try await connection.openChannel(autoRead: false) {
             [ShellHandler(output: received, started: started)]
@@ -51,7 +50,7 @@ struct SSHShell: ShellChannel {
         return SSHShell(channel: channel, received: received)
     }
 
-    private init(channel: any Channel, received: ShellOutput) {
+    private init(channel: any Channel, received: ChannelOutput) {
         self.channel = channel
         self.received = received
         output = AsyncThrowingStream { try await received.next(from: channel) }
@@ -79,86 +78,15 @@ struct SSHShell: ShellChannel {
     }
 }
 
-/// Holds output until the terminal asks for it. The channel is read only while this is empty, so a command
-/// that prints without end is slowed down instead of filling the phone's memory.
-final class ShellOutput: Sendable {
-    private struct State {
-        var buffer = ByteBuffer()
-        var end: Result<Void, any Error>?
-        var waiter: Deferred<Void>?
-    }
-
-    private enum Step {
-        case chunk(Data)
-        case end(Result<Void, any Error>)
-        case wait(Deferred<Void>)
-    }
-
-    private static let chunkSize = 64 * 1024
-
-    private let state = Mutex(State())
-
-    func append(_ bytes: ByteBuffer) {
-        state.withLock { state in
-            guard state.end == nil else { return }
-            state.buffer.writeImmutableBuffer(bytes)
-            state.buffer.discardReadBytes()
-        }
-        wake()
-    }
-
-    func finish(_ result: Result<Void, any Error>) {
-        state.withLock { state in
-            if state.end == nil { state.end = result }
-        }
-        wake()
-    }
-
-    func next(from channel: any Channel) async throws -> Data? {
-        while true {
-            switch nextStep() {
-            case .chunk(let data): return data
-            case .end(let result):
-                try result.get()
-                return nil
-            case .wait(let waiter):
-                channel.read()
-                try await waiter.value()
-            }
-        }
-    }
-
-    private func nextStep() -> Step {
-        state.withLock { state in
-            let count = min(state.buffer.readableBytes, Self.chunkSize)
-            if count > 0, let bytes = state.buffer.readBytes(length: count) {
-                return .chunk(Data(bytes))
-            }
-            if let end = state.end { return .end(end) }
-            let waiter = Deferred<Void>()
-            state.waiter = waiter
-            return .wait(waiter)
-        }
-    }
-
-    private func wake() {
-        let waiter = state.withLock { state in
-            defer { state.waiter = nil }
-            return state.waiter
-        }
-        waiter?.resolve(.success(()))
-    }
-}
-
 private final class ShellHandler: ChannelInboundHandler {
     typealias InboundIn = SSHChannelData
 
-    private let output: ShellOutput
+    private let output: ChannelOutput
     private let started: Deferred<Void>
     /// The terminal and the shell are confirmed one after the other.
     private var pendingConfirmations = 2
 
-    init(output: ShellOutput, started: Deferred<Void>) {
+    init(output: ChannelOutput, started: Deferred<Void>) {
         self.output = output
         self.started = started
     }

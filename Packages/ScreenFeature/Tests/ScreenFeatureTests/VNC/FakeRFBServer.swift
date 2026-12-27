@@ -1,88 +1,44 @@
 import Foundation
-import Network
 import PluggedInCore
 
 @testable import ScreenFeature
 
-/// Listens on loopback, accepts one connection and follows a script.
+/// A computer that follows a script and then ends the connection.
 final class FakeRFBServer: Tunnel {
     typealias Script = @Sendable (Peer) async throws -> Void
 
-    let localPort: NetworkPort
-    private let listener: NWListener
+    private let tunnel = FakeTunnel()
 
-    init(_ script: @escaping Script) async throws {
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        let listener = try NWListener(using: parameters)
-        self.listener = listener
-        listener.newConnectionHandler = { connection in
-            connection.start(queue: .global())
-            Task {
-                let peer = Peer(connection)
-                do {
-                    try await script(peer)
-                } catch {}
-                connection.cancel()
-            }
+    init(_ script: @escaping Script) {
+        Task { [tunnel] in
+            try? await script(Peer(tunnel))
+            tunnel.closeOnComputer()
         }
-        let port: UInt16 = try await withCheckedThrowingContinuation { continuation in
-            listener.stateUpdateHandler = { [weak listener] state in
-                switch state {
-                case .ready:
-                    listener?.stateUpdateHandler = nil
-                    continuation.resume(returning: listener?.port?.rawValue ?? 0)
-                case .failed(let error):
-                    listener?.stateUpdateHandler = nil
-                    continuation.resume(throwing: error)
-                default: break
-                }
-            }
-            listener.start(queue: .global())
-        }
-        guard let port = NetworkPort(Int(port)) else { throw RFBError.disconnected }
-        localPort = port
     }
 
-    func close() async { listener.cancel() }
+    func receive() async throws -> Data? { try await tunnel.receive() }
+    func send(_ data: Data) async throws { try await tunnel.send(data) }
+    func close() async { await tunnel.close() }
 
-    deinit { listener.cancel() }
+    actor Peer {
+        private let tunnel: FakeTunnel
+        private var unread: [UInt8] = []
 
-    struct Peer: Sendable {
-        private let connection: NWConnection
-
-        init(_ connection: NWConnection) {
-            self.connection = connection
+        init(_ tunnel: FakeTunnel) {
+            self.tunnel = tunnel
         }
 
         func read(_ count: Int) async throws -> [UInt8] {
-            try await withCheckedThrowingContinuation { continuation in
-                connection.receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, _ in
-                    if let data, data.count == count {
-                        continuation.resume(returning: Array(data))
-                    } else {
-                        continuation.resume(throwing: RFBError.disconnected)
-                    }
-                }
+            while unread.count < count {
+                guard let data = await tunnel.receiveOnComputer() else { throw RFBError.disconnected }
+                unread += data
             }
+            defer { unread.removeFirst(count) }
+            return Array(unread.prefix(count))
         }
 
         func write(_ bytes: [UInt8]) async throws {
-            try await withCheckedThrowingContinuation {
-                (continuation: CheckedContinuation<Void, any Error>) in
-                connection.send(
-                    content: bytes,
-                    contentContext: .defaultMessage,
-                    isComplete: false,
-                    completion: .contentProcessed { error in
-                        if let error {
-                            continuation.resume(throwing: error)
-                        } else {
-                            continuation.resume()
-                        }
-                    }
-                )
-            }
+            tunnel.sendFromComputer(Data(bytes))
         }
 
         /// Keeps the connection open until the client leaves.

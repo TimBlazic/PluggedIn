@@ -19,6 +19,8 @@
 #include <winpr/user.h>
 #include <winpr/wlog.h>
 
+#include <unistd.h>
+
 static const char *const kLoopback = "127.0.0.1";
 static const uint32_t kMaximumSide = 8192;
 static const uint32_t kMaximumPointerSide = 384;
@@ -29,7 +31,7 @@ struct RDPSession {
     RDPCallbacks callbacks;
     HANDLE wakeEvent;
     atomic_bool cancelled;
-    uint16_t port;
+    int socket;
     bool dialed;
     bool redialed;
     bool answered;
@@ -378,9 +380,10 @@ static BOOL connectTLS(rdpTransport *transport) {
     return session->transport.TLSConnect(transport);
 }
 
-// Every connection FreeRDP makes goes through here. A server can ask the client to continue at another
-// address, which would leave the SSH tunnel, and the tunnel itself accepts only one connection.
+// Every connection FreeRDP makes goes through here and gets the one that is already open. A server can ask
+// the client to continue at another address, which would leave the SSH tunnel.
 static int connectTCP(rdpContext *context, rdpSettings *settings, const char *host, int port, DWORD timeout) {
+    (void)settings, (void)host, (void)port, (void)timeout;
     RDPSession *session = sessionOf(context);
     if (session->dialed) {
         session->redialed = true;
@@ -389,10 +392,11 @@ static int connectTCP(rdpContext *context, rdpSettings *settings, const char *ho
             session->unsupported = true;
         return -1;
     }
-    if (atomic_load(&session->cancelled) || !host || strcmp(host, kLoopback) != 0 || port != session->port)
+    if (atomic_load(&session->cancelled))
         return -1;
     session->dialed = true;
-    return session->transport.TCPConnect(context, settings, host, port, timeout);
+    // FreeRDP closes what it gets.
+    return dup(session->socket);
 }
 
 static bool applySettings(rdpSettings *settings, const RDPOptions *options) {
@@ -450,7 +454,7 @@ static bool applySettings(rdpSettings *settings, const RDPOptions *options) {
     const uint16_t tls12 = 0x0303;
     const uint32_t usKeyboard = 0x0409;
     return freerdp_settings_set_string(settings, FreeRDP_ServerHostname, kLoopback) &&
-        freerdp_settings_set_uint32(settings, FreeRDP_ServerPort, options->port) &&
+        freerdp_settings_set_string(settings, FreeRDP_ClientAddress, kLoopback) &&
         freerdp_settings_set_string(settings, FreeRDP_Username, options->username) &&
         freerdp_settings_set_string(settings, FreeRDP_Domain, options->domain) &&
         freerdp_settings_set_string(settings, FreeRDP_Password, options->password) &&
@@ -495,7 +499,7 @@ RDPSession *RDPSessionCreate(const RDPOptions *options, RDPCallbacks callbacks) 
     if (!session)
         return NULL;
     session->callbacks = callbacks;
-    session->port = options->port;
+    session->socket = options->socket;
     atomic_init(&session->cancelled, false);
     session->wakeEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
     session->instance = freerdp_new();

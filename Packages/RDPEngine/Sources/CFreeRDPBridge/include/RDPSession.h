@@ -22,7 +22,8 @@ typedef enum __attribute__((enum_extensibility(closed))) RDPOutcome : int32_t {
 } RDPOutcome;
 
 typedef struct {
-    uint16_t port;
+    /// A connected stream socket, for one connection. The session uses a copy and leaves this one open.
+    int socket;
     uint32_t width;
     uint32_t height;
     const char *_Nonnull username;

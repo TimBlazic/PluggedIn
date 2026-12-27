@@ -1,5 +1,6 @@
 #if FREERDP
     import Foundation
+    import Network
     import PluggedInCore
     import Testing
 
@@ -83,8 +84,9 @@
             await engine.send(.scroll(at: ScreenPoint(x: 310, y: 210), horizontal: 0, vertical: 1))
             await engine.send(.text("ž😀"))
             await session.press(.left)
+            let arrived = try await session.takeArrivedInput()
             #expect(
-                try await session.takeArrivedInput() == [
+                arrived == [
                     "pointer 0800 300 200", "pointer 9000 300 200", "pointer 0800 310 210",
                     "pointer 1000 310 210", "pointer 0388 310 210", "unicode 017e down", "unicode 017e up",
                     "unicode d83d down", "unicode d83d up", "unicode de00 down", "unicode de00 up",
@@ -123,12 +125,40 @@
             ProcessInfo.processInfo.environment["RDP_TEST_PORT"].flatMap(Int.init).flatMap(NetworkPort.init)
         }
 
-        struct Tunnel: PluggedInCore.Tunnel {
-            let localPort: NetworkPort
-            func close() async {}
+        /// Connects without SSH, which the tests have no use for.
+        final class Tunnel: PluggedInCore.Tunnel {
+            private let connection: NWConnection
+
+            init(to port: NetworkPort) {
+                connection = NWConnection(
+                    host: "127.0.0.1",
+                    port: NWEndpoint.Port(integerLiteral: port.rawValue),
+                    using: .tcp
+                )
+                connection.start(queue: .global())
+            }
+
+            func receive() async throws -> Data? {
+                await withCheckedContinuation { continuation in
+                    connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
+                        continuation.resume(returning: data)
+                    }
+                }
+            }
+
+            func send(_ data: Data) async throws {
+                await withCheckedContinuation { continuation in
+                    connection.send(
+                        content: data,
+                        completion: .contentProcessed { _ in continuation.resume() }
+                    )
+                }
+            }
+
+            func close() async { connection.cancel() }
         }
 
-        static func tunnel() throws -> Tunnel { Tunnel(localPort: try #require(port)) }
+        static func tunnel() throws -> Tunnel { Tunnel(to: try #require(port)) }
     }
 
     /// A signed in session that shows the test computer's screen.
