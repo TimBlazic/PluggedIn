@@ -19,13 +19,15 @@ final class AppModel {
         try await load()
     }
 
-    /// Pairs with a computer and keeps it in the list. A computer that can't be kept isn't trusted either.
+    /// Pairs with a computer and keeps it in the list. If anything fails after pairing, the computer isn't trusted.
     func pair(_ host: Host, expecting fingerprints: Set<HostKeyFingerprint>, password: Secret) async throws {
         await dependencies.sessions.disconnect(host.id)
         try await dependencies.pairing.pair(host, expecting: fingerprints, password: password)
-        var host = host
-        if let machine = try? await dependencies.status.machineKind(of: host) { host.machine = machine }
         do {
+            // The computer may not be the one the screen password was saved for.
+            try await dependencies.credentials.removeCredentials(for: host.id)
+            var host = host
+            if let machine = try? await dependencies.status.machineKind(of: host) { host.machine = machine }
             try await save(host)
         } catch {
             try? await dependencies.trust.removePins(for: host.id)

@@ -51,7 +51,9 @@ struct HostDetailView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { Task { await delete() } }
         } message: {
-            Text("You'll need to add and pair it again to connect.")
+            Text(
+                "You'll need to add and pair it again to connect. The computer keeps this iPhone's key until you run the setup script there with its undo option."
+            )
         }
         .alert("Couldn't delete the computer", isPresented: $hasDeletingFailed) {}
     }

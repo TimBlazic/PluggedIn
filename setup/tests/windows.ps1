@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 $Setup = Join-Path (Split-Path $PSScriptRoot) 'setup.ps1'
 $ChangesKey = 'HKLM:\SOFTWARE\PluggedInSetup'
 $TerminalServer = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
-$env:PATH = "$PSScriptRoot;$env:PATH"
+$machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+[Environment]::SetEnvironmentVariable('Path', "$PSScriptRoot;$machinePath", 'Machine')
 
 function Assert([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "FAILED: $Message" }

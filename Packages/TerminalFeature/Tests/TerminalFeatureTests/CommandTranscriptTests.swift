@@ -19,7 +19,9 @@ private final class ScriptComputer: HostConnecting, HostSession {
     func connect(to host: Host) async throws -> any HostSession { self }
 
     func run(_ command: RemoteCommand) async throws -> CommandResult {
-        guard case .script(let text) = command.body, let mark = text.firstMatch(of: #/folder-[0-9A-F-]+:/#)
+        guard case .script(let launcher) = command.body, !launcher.contains("folder-"),
+            let text = command.standardInput?.revealText(),
+            let mark = text.firstMatch(of: #/folder-[0-9A-F-]+:/#)
         else { throw HostConnectionError.channelRefused }
         scripts.withLock { $0.append(text) }
         return try await answer(String(mark.output))

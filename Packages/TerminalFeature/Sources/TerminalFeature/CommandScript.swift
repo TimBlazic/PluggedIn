@@ -10,11 +10,20 @@ struct CommandScript {
     /// Comes before the folder in the output. Random, so that the command can't print it by accident.
     let mark = "folder-\(UUID().uuidString):"
 
-    var text: String {
+    /// The command goes through standard input on Mac and Linux, because every account there can see the
+    /// arguments of a running program, and the command may hold a password.
+    var remoteCommand: RemoteCommand {
+        var command: RemoteCommand
         switch platform {
-        case .macOS, .linux: posix
-        case .windows: powerShell
+        case .macOS, .linux:
+            command = .script(Self.launcher)
+            command.standardInput = Secret(posix)
+        case .windows:
+            command = .script(powerShell)
         }
+        command.timeout = .seconds(120)
+        command.maximumOutputBytes = 1024 * 1024
+        return command
     }
 
     /// Splits what the computer printed into the command's own output and the folder.
@@ -26,14 +35,16 @@ struct CommandScript {
     }
 
     /// Uses the owner's own shell as a login shell, because only that one knows where their programs are.
+    /// The shell reads the script from descriptor 9, so that neither the owner's profile nor the command can.
+    private static let launcher = """
+        case "${SHELL##*/}" in zsh|bash) shell=$SHELL ;; *) shell=/bin/sh ;; esac
+        exec "$shell" -lc 'eval "$(cat <&9)"' 9<&0 2>&1 </dev/null
+        """
+
     /// When the folder is gone, the command doesn't run somewhere else instead.
     private var posix: String {
         let enter = folder.map { "cd -- \(ShellQuoting.posix($0)) || exit\n" } ?? ""
-        let script = "trap 'printf \"\\n%s%s\\n\" \(mark) \"$PWD\"' EXIT\n\(enter)\(command)"
-        return """
-            case "${SHELL##*/}" in zsh|bash) shell=$SHELL ;; *) shell=/bin/sh ;; esac
-            exec "$shell" -lc \(ShellQuoting.posix(script)) 2>&1 </dev/null
-            """
+        return "exec 9<&-\ntrap 'printf \"\\n%s%s\\n\" \(mark) \"$PWD\"' EXIT\n\(enter)\(command)\n"
     }
 
     private var powerShell: String {

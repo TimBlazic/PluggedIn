@@ -22,6 +22,22 @@ struct AppModelTests {
         #expect(try await model.dependencies.credentials.screenCredential(for: host.id) == nil)
     }
 
+    @Test func pairingAgainForgetsTheScreenPassword() async throws {
+        let model = AppModel(dependencies: .demo())
+        try await model.load()
+        let host = try #require(model.hosts.first)
+        try await model.dependencies.credentials.setScreenCredential(
+            ScreenCredential(password: Secret("secret")),
+            for: host.id
+        )
+        let key = try await model.dependencies.pairing.hostKey(of: host)
+
+        try await model.pair(host, expecting: [key.fingerprint], password: Secret("password"))
+
+        #expect(try await model.dependencies.trust.isPaired(host.id))
+        #expect(try await model.dependencies.credentials.screenCredential(for: host.id) == nil)
+    }
+
     @Test func theOwnersPictureWinsUntilTheyGoBackToAutomatic() async throws {
         let model = AppModel(dependencies: .demo())
         try await model.load()

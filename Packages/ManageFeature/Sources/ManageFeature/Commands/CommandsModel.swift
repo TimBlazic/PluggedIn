@@ -93,11 +93,22 @@ final class CommandsModel {
         run = nil
     }
 
+    /// The script goes through standard input on Mac and Linux, because every account there can see the
+    /// arguments of a running program, and the script may hold a password.
+    private func remoteCommand(for script: String) -> RemoteCommand {
+        var command =
+            switch runner.host.platform {
+            case .macOS, .linux: RemoteCommand(.script(#"eval "$(cat)""#), standardInput: Secret(script))
+            case .windows: RemoteCommand.script(script)
+            }
+        command.timeout = Self.timeout
+        command.maximumOutputBytes = 1024 * 1024
+        return command
+    }
+
     private func execute(_ command: SavedCommand) async -> Run.State {
         do {
-            let result = try await runner.run(
-                RemoteCommand(.script(command.script), timeout: Self.timeout, maximumOutputBytes: 1024 * 1024)
-            )
+            let result = try await runner.run(remoteCommand(for: command.script))
             let errors = PowerShellErrors.plainText(result.errorText)
             let parts = [result.outputText, errors].map(DisplayText.block).filter { !$0.isEmpty }
             let output = parts.joined(separator: "\n")

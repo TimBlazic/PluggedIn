@@ -33,6 +33,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+# Only administrators can change this part of the PATH, and this script runs what it finds there as one.
+$env:PATH = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+
 $ChangesKey = 'HKLM:\SOFTWARE\PluggedInSetup'
 $SshFolder = Join-Path $env:ProgramData 'ssh'
 $AdminKeys = Join-Path $SshFolder 'administrators_authorized_keys'
@@ -133,8 +136,16 @@ function Enable-Ssh {
         Write-Host 'Turning on SSH for devices in your Tailscale network'
         Save-Change SshStartType ([string]$service.StartType)
         if (-not (Get-NetFirewallRule -Name $SshRule -ErrorAction SilentlyContinue)) {
+            # Other networks use Tailscale's addresses too, so the rule also names its network adapter.
+            $adapter = @{}
+            if (Get-NetAdapter -Name Tailscale -ErrorAction SilentlyContinue) {
+                $adapter.InterfaceAlias = 'Tailscale'
+            } else {
+                Write-Warning 'Found no Tailscale network adapter, so SSH accepts its addresses from any network.'
+            }
             New-NetFirewallRule -Name $SshRule -DisplayName 'Plugged In: SSH from Tailscale' -Direction Inbound `
-                -Protocol TCP -LocalPort (Get-SshPort) -RemoteAddress $TailscaleRanges -Action Allow | Out-Null
+                -Protocol TCP -LocalPort (Get-SshPort) -RemoteAddress $TailscaleRanges -Action Allow @adapter |
+                Out-Null
         }
         Disable-DefaultSshRule
         Set-Service sshd -StartupType Automatic
@@ -217,9 +228,20 @@ function Enable-RemoteDesktop {
     "rdp:$port"
 }
 
+# The winget on the PATH is in a folder the user can change, so this finds the one Windows protects.
+function Get-Winget {
+    $package = Get-AppxPackage Microsoft.DesktopAppInstaller |
+        Where-Object PackageFamilyName -EQ 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' | Select-Object -First 1
+    if ($package) {
+        $file = Join-Path $package.InstallLocation 'winget.exe'
+        if (Test-Path $file) { $file }
+    }
+}
+
 function Enable-TightVnc {
     if (-not (Get-Service tvnserver -ErrorAction SilentlyContinue)) {
-        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        $winget = Get-Winget
+        if (-not $winget) {
             Write-Warning ('Screen sharing needs winget to install TightVNC. Install "App Installer" ' +
                 'from the Microsoft Store, then run this again.')
             return
@@ -235,7 +257,7 @@ function Enable-TightVnc {
         Set-ItemProperty $VncKey UseVncAuthentication 1
         Set-ItemProperty $VncKey Password (Protect-VncPassword (New-VncPassword))
 
-        winget install --id $VncPackage --exact --source winget --disable-interactivity `
+        & $winget install --id $VncPackage --exact --source winget --disable-interactivity `
             --accept-package-agreements --accept-source-agreements `
             --override '/quiet /norestart ADDLOCAL=Server SERVER_REGISTER_AS_SERVICE=1 SERVER_ADD_FIREWALL_EXCEPTION=0' |
             Out-Host
@@ -558,7 +580,9 @@ function Invoke-Undo {
     if (Get-Change TightVnc) {
         Write-Host 'Removing TightVNC'
         if (Get-Service tvnserver -ErrorAction SilentlyContinue) {
-            winget uninstall --id $VncPackage --exact --silent --disable-interactivity --accept-source-agreements |
+            $winget = Get-Winget
+            if (-not $winget) { throw 'Removing TightVNC needs winget. Install "App Installer" from the Microsoft Store, then run this again.' }
+            & $winget uninstall --id $VncPackage --exact --silent --disable-interactivity --accept-source-agreements |
                 Out-Host
             if ($LASTEXITCODE -ne 0) { throw "Couldn't remove TightVNC." }
         }

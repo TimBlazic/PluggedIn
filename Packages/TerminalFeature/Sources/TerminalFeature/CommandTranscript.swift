@@ -66,9 +66,7 @@ final class CommandTranscript {
             return .failed(Self.explanation(of: TerminalProblem(error), on: host.name))
         }
         do {
-            let result = try await session.run(
-                RemoteCommand(.script(script.text), timeout: .seconds(120), maximumOutputBytes: 1024 * 1024)
-            )
+            let result = try await session.run(script.remoteCommand)
             try Task.checkCancellation()
             let (printed, endedIn) = script.read(result.outputText + result.errorText)
             if let endedIn { folder = endedIn }
