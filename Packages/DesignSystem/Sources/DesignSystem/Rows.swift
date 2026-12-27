@@ -35,6 +35,44 @@ public struct ValueRow: View {
     }
 }
 
+extension View {
+    /// A row in a plain list, without dividers and in line with the other text.
+    public func quietListRow() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    public func quietList() -> some View {
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(.page)
+            .scrollDismissesKeyboard(.immediately)
+    }
+}
+
+/// Searches a list from the bottom of the screen.
+public struct SearchBar: View {
+    @Binding private var text: String
+    private let prompt: String
+
+    public init(_ prompt: String, text: Binding<String>) {
+        self.prompt = prompt
+        _text = text
+    }
+
+    public var body: some View {
+        BottomBar(prompt, text: $text, submit: {}) {
+            if !text.isEmpty {
+                Button("Clear", systemImage: "xmark") { text = "" }.buttonStyle(.round(44))
+            }
+        }
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .submitLabel(.search)
+    }
+}
+
 /// A text field in a capsule at the bottom of the screen.
 public struct BottomBar<Accessory: View>: View {
     @Environment(\.colorScheme) private var colorScheme
