@@ -39,9 +39,13 @@ struct CredentialForm: View {
                 Text("The computer didn't accept this login.")
                     .textRole(.body)
                     .foregroundStyle(.destructive)
+                if let refusalHint = draft.refusalHint {
+                    Text(refusalHint).textRole(.body).foregroundStyle(.ink)
+                }
             }
             Text(draft.hint).textRole(.body).foregroundStyle(.quietText)
             Toggle("Save on this iPhone", isOn: $draft.isSaved).textRole(.body).foregroundStyle(.ink)
+                .tint(.statusOn)
         } actions: {
             Button("Connect", action: connect)
                 .buttonStyle(.wide(.main))

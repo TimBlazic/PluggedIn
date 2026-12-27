@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -36,7 +37,7 @@ struct TerminalStatusBar: View {
     private func bar(@ViewBuilder content: () -> some View) -> some View {
         HStack(spacing: 12, content: content)
             .font(.subheadline)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.small(.main))
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +70,7 @@ struct TerminalProblemView: View {
             }
         } actions: {
             if problem.canTryAgain {
-                Button("Try Again", action: tryAgain).buttonStyle(.borderedProminent)
+                Button("Try Again", action: tryAgain).buttonStyle(.small(.main))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,8 +91,8 @@ struct ClipboardRequestBar: View {
                 .font(.footnote.monospaced())
                 .lineLimit(3)
             HStack {
-                Button("Copy", action: copy).buttonStyle(.borderedProminent)
-                Button("Don't Allow", action: ignore).buttonStyle(.bordered)
+                Button("Copy", action: copy).buttonStyle(.small(.main))
+                Button("Don't Allow", action: ignore).buttonStyle(.small(.second))
             }
         }
         .padding(.horizontal, 16)

@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -21,7 +22,8 @@ struct CommandsScreen: View {
                 }
                 .swipeActions {
                     Button("Delete", role: .destructive) { Task { await model.delete(command) } }
-                    Button("Edit") { edited = command }
+                        .tint(.red)
+                    Button("Edit") { edited = command }.tint(.gray)
                 }
                 .contextMenu {
                     Button("Edit", systemImage: "pencil") { edited = command }
@@ -100,7 +102,7 @@ private struct CommandEditor: View {
                             : "Written for sh. Don't put passwords in it."
                     )
                 }
-                Toggle("Ask before running", isOn: $command.asksFirst)
+                Toggle("Ask before running", isOn: $command.asksFirst).tint(.statusOn)
             }
             .navigationTitle(command.name.isEmpty ? "Command" : command.name)
             .navigationBarTitleDisplayMode(.inline)
