@@ -115,7 +115,7 @@ actor RFBSession {
     private func readMacChallenge() async throws -> VNCLogin.MacChallenge {
         let generator = try await reader.bytes(2)
         let length = try await reader.uint16()
-        guard VNCLogin.MacChallenge.keyLengths.contains(length) else { throw RFBError.malformed }
+        guard VNCLogin.MacChallenge.keyLengths.contains(length) else { throw RFBError.unsupported }
         return VNCLogin.MacChallenge(
             generator: generator,
             prime: try await reader.bytes(length),
