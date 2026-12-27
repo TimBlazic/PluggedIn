@@ -26,6 +26,10 @@ final class FilesModel {
     var downloaded: DownloadedFile? {
         didSet { if oldValue?.id != downloaded?.id { oldValue?.discard() } }
     }
+    /// The copy behind the open preview.
+    private var previewed: DownloadedFile? {
+        didSet { oldValue?.discard() }
+    }
     private(set) var folder: RemotePath?
     private(set) var isLoading = false
     private(set) var problem: Problem?
@@ -112,13 +116,29 @@ final class FilesModel {
         return (try? await system.contents(of: link.path)) != nil
     }
 
-    func preview(_ file: RemoteFile) async throws -> FilePreview {
+    /// Call ``closePreview()`` when the preview is no longer shown.
+    func preview(
+        _ file: RemoteFile,
+        progress: @escaping @MainActor (Int64, Int64?) -> Void
+    ) async throws -> FilePreview {
         do {
-            return try await FilePreview.load(file.path, size: file.size, from: fileSystem())
+            let preview = try await reportProgress(to: progress) {
+                try await FilePreview.load(file, from: fileSystem(), progress: $0)
+            }
+            if case .document(let copy) = preview {
+                previewed = copy
+                // The preview can be closed in the moment the copy is complete.
+                if Task.isCancelled { closePreview() }
+            }
+            return preview
         } catch {
             forgetIfClosed(error)
             throw error
         }
+    }
+
+    func closePreview() {
+        previewed = nil
     }
 
     // MARK: Changing
@@ -198,29 +218,46 @@ final class FilesModel {
     ) {
         guard transfer == nil else { return }
         transfer = new
-        // Only the newest report matters, so a fast transfer can't flood the screen with updates.
+        transferTask = Task {
+            do {
+                try await reportProgress(to: { completed, total in
+                    self.transfer?.completed = completed
+                    if let total { self.transfer?.total = total }
+                }) {
+                    try await work(self, fileSystem(), $0)
+                }
+            } catch {
+                forgetIfClosed(error)
+                if !Task.isCancelled { notice = Problem(error, on: hostName) }
+            }
+            transfer = nil
+        }
+    }
+
+    /// Passes on only the newest report, so a fast transfer can't flood the screen with updates.
+    private func reportProgress<Value: Sendable>(
+        to update: @escaping @MainActor (Int64, Int64?) -> Void,
+        during work: (@escaping TransferProgress) async throws -> Value
+    ) async throws -> Value {
         let (reports, continuation) = AsyncStream<(Int64, Int64?)>.makeStream(
             bufferingPolicy: .bufferingNewest(1)
         )
         let reading = Task {
             for await (completed, total) in reports {
-                transfer?.completed = completed
-                if let total { transfer?.total = total }
+                update(completed, total)
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        transferTask = Task {
-            do {
-                try await work(self, fileSystem()) { continuation.yield(($0, $1)) }
-            } catch {
-                forgetIfClosed(error)
-                if !Task.isCancelled { notice = Problem(error, on: hostName) }
-            }
-            continuation.finish()
-            reading.cancel()
-            await reading.value
-            transfer = nil
+        let result: Result<Value, any Error>
+        do {
+            result = .success(try await work { continuation.yield(($0, $1)) })
+        } catch {
+            result = .failure(error)
         }
+        continuation.finish()
+        reading.cancel()
+        await reading.value
+        return try result.get()
     }
 
     // MARK: The file connection
@@ -229,6 +266,7 @@ final class FilesModel {
     func close() {
         loadID += 1
         downloaded = nil
+        closePreview()
         let running = transferTask
         running?.cancel()
         let ended = opening

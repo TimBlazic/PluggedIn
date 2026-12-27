@@ -39,7 +39,7 @@ struct FilesScreen: View {
             .background(.page)
             .task { await model.start() }
             .onDisappear { model.close() }
-            .sheet(item: $previewed, onDismiss: startWaitingDownload) { file in
+            .sheet(item: $previewed, onDismiss: previewClosed) { file in
                 FilePreviewView(file: file, model: model) { downloadAfterPreview = file }
             }
             .sheet(item: $model.downloaded) { DownloadedFileView(file: $0) }
@@ -110,6 +110,7 @@ struct FilesScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
                         .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
                 .quietListRow()
             }
             ForEach(model.visible) { file in
@@ -118,11 +119,12 @@ struct FilesScreen: View {
                 } label: {
                     FileRow(file: file)
                 }
+                .buttonStyle(.plain)
                 .disabled(file.kind == .other)
                 .quietListRow()
                 .swipeActions {
-                    Button("Delete", role: .destructive) { deleted = file }
-                    Button("Rename") { rename(file) }
+                    Button("Delete", role: .destructive) { deleted = file }.tint(.red)
+                    Button("Rename") { rename(file) }.tint(.gray)
                 }
                 .contextMenu { actions(for: file) }
             }
@@ -134,7 +136,6 @@ struct FilesScreen: View {
                     .quietListRow()
             }
         }
-        .buttonStyle(.plain)
         .quietList()
         .disabled(model.isLoading)
         .refreshable { await model.refresh() }
@@ -150,7 +151,8 @@ struct FilesScreen: View {
         Button("Delete", systemImage: "trash", role: .destructive) { deleted = file }
     }
 
-    private func startWaitingDownload() {
+    private func previewClosed() {
+        model.closePreview()
         guard let file = downloadAfterPreview else { return }
         downloadAfterPreview = nil
         model.download(file)
