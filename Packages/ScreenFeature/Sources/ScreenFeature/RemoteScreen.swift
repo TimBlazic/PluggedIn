@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -25,6 +26,7 @@ public struct RemoteScreen: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.page)
             .navigationTitle(model.host.name)
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { model.connect() }

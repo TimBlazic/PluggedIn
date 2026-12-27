@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -11,7 +12,8 @@ struct KeyRow: View {
             KeyRowContent(keyboard: keyboard, platform: platform)
         }
         .scrollIndicators(.hidden)
-        .background(.bar)
+        .background(.quietFill, in: .capsule)
+        .clipShape(.capsule)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
@@ -49,7 +51,7 @@ private struct KeyRowContent: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private func key(_ name: String, text: String, _ key: ScreenKey) -> some View {
@@ -74,14 +76,11 @@ private struct KeyRowContent: View {
 
 extension View {
     fileprivate func keyCap(isPicked: Bool = false) -> some View {
-        font(.callout)
+        textRole(.status)
             .padding(.horizontal, 10)
             .frame(minWidth: 44, minHeight: 44)
-            .foregroundStyle(isPicked ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-            .background(
-                isPicked ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary),
-                in: .rect(cornerRadius: 10)
-            )
+            .foregroundStyle(isPicked ? .onInk : .ink)
+            .background(isPicked ? .ink : .clear, in: .capsule)
             .contentShape(.rect)
     }
 }

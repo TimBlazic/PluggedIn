@@ -5,7 +5,7 @@ import PluggedInCore
 enum PointerMode: CaseIterable {
     /// A tap clicks where the finger is.
     case touch
-    /// The whole view moves the pointer, like a laptop's trackpad.
+    /// The finger moves the pointer, like on a laptop's trackpad.
     case trackpad
 }
 
@@ -19,7 +19,15 @@ final class PointerInput {
     private static let doubleTapTime: Duration = .milliseconds(400)
     private static let doubleTapDistance: CGFloat = 24
 
+    private static let edgeTolerance: CGFloat = 12
+
+    /// What the current touch does. It depends on where the finger landed.
     var mode = PointerMode.touch
+    /// Makes the picture a trackpad too, for small targets.
+    var isTrackpadOnly = false {
+        didSet { mode = isTrackpadOnly ? .trackpad : .touch }
+    }
+    private(set) var hasUsedTrackpad = false
     var viewport: Viewport
     /// The pointer on the computer's screen, with fractions so that slow movement adds up.
     private(set) var position: CGPoint
@@ -50,6 +58,16 @@ final class PointerInput {
     }
 
     // MARK: One finger
+
+    /// The empty space beside the picture is a trackpad. Close to an edge the owner more likely aims at
+    /// something on the screen.
+    func fingerLanded(at place: CGPoint) {
+        guard !isPressing else { return }
+        let reach = viewport.picture.insetBy(dx: -Self.edgeTolerance, dy: -Self.edgeTolerance)
+        let mode: PointerMode = isTrackpadOnly || !reach.contains(place) ? .trackpad : .touch
+        if self.mode != mode { self.mode = mode }
+        if mode == .trackpad, !hasUsedTrackpad { hasUsedTrackpad = true }
+    }
 
     func tap(at place: CGPoint, time: ContinuousClock.Instant = .now) {
         click(.primary, at: steadied(place, time: time))

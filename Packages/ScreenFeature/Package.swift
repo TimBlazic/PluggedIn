@@ -8,10 +8,11 @@ let package = Package(
         .library(name: "ScreenFeature", targets: ["ScreenFeature"])
     ],
     dependencies: [
-        .package(path: "../PluggedInCore")
+        .package(path: "../DesignSystem"),
+        .package(path: "../PluggedInCore"),
     ],
     targets: [
-        .target(name: "ScreenFeature", dependencies: ["PluggedInCore"]),
+        .target(name: "ScreenFeature", dependencies: ["DesignSystem", "PluggedInCore"]),
         .testTarget(name: "ScreenFeatureTests", dependencies: ["ScreenFeature"]),
     ]
 )

@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -6,6 +7,8 @@ struct ConnectedScreen: View {
     @Bindable var pointer: PointerInput
     let controls: ScreenControls
 
+    @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dismiss) private var dismiss
     @State private var isKeyboardShown = false
     @State private var isHelpShown = false
 
@@ -15,33 +18,86 @@ struct ConnectedScreen: View {
         pointer = controls.pointer
     }
 
+    private var isSideways: Bool { height == .compact }
+
     var body: some View {
         ScreenCanvas(model: controls, isKeyboardShown: isKeyboardShown)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isKeyboardShown {
-                    KeyRow(keyboard: controls.keyboard, platform: model.host.platform)
+            .overlay(alignment: .bottom) {
+                if !isSideways, !isKeyboardShown {
+                    Text("Slide here to move the pointer")
+                        .textRole(.status)
+                        .foregroundStyle(.quietText)
+                        .padding(.bottom, 24)
+                        .opacity(pointer.hasUsedTrackpad ? 0 : 1)
+                        .animation(.easeOut, value: pointer.hasUsedTrackpad)
+                        .allowsHitTesting(false)
                 }
             }
-            .background(.black)
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !isSideways { bottomControls } }
+            .safeAreaInset(edge: .trailing, spacing: 0) { if isSideways { sideControls } }
+            .background(isSideways ? .black : .page)
+            .toolbarVisibility(isSideways ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(
-                        isKeyboardShown ? "Hide keyboard" : "Show keyboard",
-                        systemImage: isKeyboardShown ? "keyboard.chevron.compact.down" : "keyboard"
-                    ) { isKeyboardShown.toggle() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("More", systemImage: "ellipsis") { menu }
-                }
+                Button("Turn sideways", systemImage: "rotate.right") { turn(to: .landscapeRight) }
+                Menu("More", systemImage: "ellipsis") { menu }
             }
             .sheet(isPresented: $isHelpShown) { GestureHelp() }
+            .onDisappear { turn(to: .portrait) }
+    }
+
+    private var bottomControls: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                KeyRow(keyboard: controls.keyboard, platform: model.host.platform)
+                if isKeyboardShown { keyboardButton.buttonStyle(.round(52)) }
+            }
+            if !isKeyboardShown {
+                HStack(spacing: 10) {
+                    Button("Keyboard", systemImage: "keyboard") { isKeyboardShown = true }
+                        .buttonStyle(.wide(.main))
+                    pasteButton.buttonStyle(.round(58))
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(.page)
+    }
+
+    private var sideControls: some View {
+        VStack(spacing: 0) {
+            Button("Leave", systemImage: "xmark") { dismiss() }
+            keyboardButton
+            pasteButton
+            Button("Turn upright", systemImage: "rotate.left") { turn(to: .portrait) }
+            Menu("More", systemImage: "ellipsis") { menu }
+        }
+        .buttonStyle(.round(50))
+        .menuStyle(.button)
+        .background(.quietFill, in: .rect(cornerRadius: 30))
+        .padding(8)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var keyboardButton: some View {
+        Button(
+            isKeyboardShown ? "Hide keyboard" : "Show keyboard",
+            systemImage: isKeyboardShown ? "keyboard.chevron.compact.down" : "keyboard"
+        ) { isKeyboardShown.toggle() }
+    }
+
+    private var pasteButton: some View {
+        Button("Paste", systemImage: "doc.on.clipboard") { model.typePhoneClipboard() }
+    }
+
+    private func turn(to orientation: UIInterfaceOrientationMask) {
+        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientation))
     }
 
     @ViewBuilder private var menu: some View {
-        Picker("Touch", selection: $pointer.mode) {
-            Label("Touch", systemImage: "hand.tap").tag(PointerMode.touch)
-            Label("Trackpad", systemImage: "rectangle.and.hand.point.up.left").tag(PointerMode.trackpad)
-        }
+        Toggle("Trackpad everywhere", isOn: $pointer.isTrackpadOnly)
         Button("Fit to screen", systemImage: "arrow.down.right.and.arrow.up.left") {
             pointer.viewport.fit()
         }
@@ -50,7 +106,6 @@ struct ConnectedScreen: View {
             Button("Copy from computer", systemImage: "arrow.down.doc") { model.copyComputerClipboard() }
                 .disabled(model.computerClipboard == nil)
             Button("Send to computer", systemImage: "arrow.up.doc") { model.sendPhoneClipboard() }
-            Button("Type on computer", systemImage: "text.cursor") { model.typePhoneClipboard() }
         }
         Menu("Shortcuts", systemImage: "command") {
             ForEach(Shortcut.all(for: model.host.platform)) { shortcut in
