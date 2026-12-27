@@ -45,10 +45,9 @@ That computer is FreeRDP's own server, so these tests don't show how Windows or 
 - **Certificate:** RDP servers sign their own certificates, and the engine accepts any. The connection runs inside
   SSH to a computer whose host key was checked, and CredSSP ties the login to the certificate's key. A server that
   doesn't know the password can't finish the login, and the password is sent only after the server has proved itself.
-- **What remains:** the tunnel's port is on 127.0.0.1, which other apps on the phone can reach. An app that took the
-  port before the engine connected would receive an NTLM response, never the password, and could try to guess a weak
-  password from it. Handing the engine a connected socket instead of a port would close this gap.
-- **One connection:** the engine connects once, to the tunnel. Redirection to another server and UDP are refused.
+- **No local port:** FreeRDP gets one end of a pair of connected sockets (`SocketBridge`), so other apps on the phone
+  can't reach the connection.
+- **One connection:** the engine uses only the tunnel it was given. Redirection to another server and UDP are refused.
 - **Channels:** only graphics and text clipboard are compiled in. Drives, printers, sound, cameras, smart cards and
   USB are left out of the library.
 - **Updates:** FreeRDP parses data from the computer in C and gets security fixes often. Check its

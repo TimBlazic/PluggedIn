@@ -128,7 +128,7 @@ struct VNCEngineTests {
     }
 
     @Test func givesUpOnASilentComputer() async throws {
-        let server = try await FakeRFBServer { try await $0.waitForClient() }
+        let server = FakeRFBServer { try await $0.waitForClient() }
         let engine = VNCEngine(loginTimeout: .milliseconds(200))
         await #expect(throws: ScreenError.connectionLost) {
             try await engine.start(over: server, credential: noPassword)
@@ -137,10 +137,9 @@ struct VNCEngineTests {
         await server.close()
     }
 
-    @Test func reportsAnUnreachablePort() async throws {
-        let server = try await FakeRFBServer { _ in }
+    @Test func reportsAClosedTunnel() async throws {
+        let server = FakeRFBServer { _ in }
         await server.close()
-        try await Task.sleep(for: .milliseconds(100))
         await #expect(throws: ScreenError.connectionLost) {
             try await VNCEngine().start(over: server, credential: noPassword)
         }
@@ -330,7 +329,7 @@ struct VNCEngineTests {
     }
 
     @Test func stoppingDuringTheLoginEndsIt() async throws {
-        let server = try await FakeRFBServer { try await $0.waitForClient() }
+        let server = FakeRFBServer { try await $0.waitForClient() }
         let engine = VNCEngine()
         let login = Task { try await engine.start(over: server, credential: noPassword) }
         try await Task.sleep(for: .milliseconds(100))
@@ -359,7 +358,7 @@ struct VNCEngineTests {
         _ credential: ScreenCredential? = nil,
         script: @escaping FakeRFBServer.Script
     ) async throws -> (VNCEngine, FakeRFBServer) {
-        let server = try await FakeRFBServer(script)
+        let server = FakeRFBServer(script)
         let engine = VNCEngine(loginTimeout: .seconds(10))
         try await engine.start(over: server, credential: credential ?? noPassword)
         return (engine, server)
