@@ -26,6 +26,8 @@ protocol SystemAdapter: Sendable {
 
     /// Broadcasts a wake signal on every network this computer is on.
     func wakeCommand(for address: MACAddress) -> RemoteCommand
+
+    func thumbnailCommand(for file: RemotePath, pixels: Int) -> RemoteCommand?
 }
 
 extension HostPlatform {
