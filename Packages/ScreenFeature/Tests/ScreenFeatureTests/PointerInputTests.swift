@@ -119,12 +119,55 @@ struct PointerInputTests {
         let start = CGPoint(x: 100, y: 100)
         pointer.twoFingersMoved(at: start, translation: CGVector(dx: 0, dy: -4), scale: 1)
         #expect(sent.inputs.isEmpty)
-        // Moving the fingers up shows what is below.
-        pointer.twoFingersMoved(at: start, translation: CGVector(dx: 0, dy: -36), scale: 1.05)
+        // Moving the fingers up shows what is below. 15 points are 30 pixels here, two steps on a Mac.
+        pointer.twoFingersMoved(at: start, translation: CGVector(dx: 0, dy: -19), scale: 1.05)
         #expect(sent.inputs == [.scroll(at: ScreenPoint(x: 200, y: 200), horizontal: 0, vertical: 2)])
         // Spreading the fingers later doesn't turn it into a zoom.
-        pointer.twoFingersMoved(at: start, translation: CGVector(dx: 0, dy: -36), scale: 2)
+        pointer.twoFingersMoved(at: start, translation: CGVector(dx: 0, dy: -19), scale: 2)
         #expect(pointer.viewport.zoom == 1)
+    }
+
+    private var scrolledSteps: Int {
+        sent.inputs.reduce(0) { if case .scroll(_, _, let steps) = $1 { $0 + steps } else { $0 } }
+    }
+
+    private func flick() {
+        for distance in [-4.0, -20] {
+            pointer.twoFingersMoved(
+                at: CGPoint(x: 100, y: 100),
+                translation: CGVector(dx: 0, dy: distance),
+                scale: 1
+            )
+        }
+        pointer.twoFingersEnded(velocity: CGVector(dx: 0, dy: -1000))
+    }
+
+    @Test(arguments: [60.0, 120]) func aFlickedPageSlowsDownAndStops(framesPerSecond: Double) {
+        flick()
+        let before = scrolledSteps
+        var frames = 0.0
+        while pointer.isGliding, frames < 10_000 {
+            pointer.glide(for: 1 / framesPerSecond)
+            frames += 1
+        }
+        // About 490 points, the same at every frame rate.
+        #expect((63...67).contains(scrolledSteps - before))
+        #expect((1...3).contains(frames / framesPerSecond))
+    }
+
+    @Test func aTouchStopsAFlickedPage() {
+        flick()
+        #expect(pointer.isGliding)
+        pointer.fingerLanded(at: CGPoint(x: 100, y: 100))
+        #expect(!pointer.isGliding)
+    }
+
+    @Test func aZoomDoesNotGlide() {
+        for scale in [1.2, 2] {
+            pointer.twoFingersMoved(at: CGPoint(x: 200, y: 200), translation: .zero, scale: scale)
+        }
+        pointer.twoFingersEnded(velocity: CGVector(dx: 0, dy: -1000))
+        #expect(!pointer.isGliding)
     }
 
     @Test func zoomsWithoutSendingAnything() {

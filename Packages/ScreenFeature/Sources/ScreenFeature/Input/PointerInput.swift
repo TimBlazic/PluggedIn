@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Observation
 import PluggedInCore
 
@@ -14,8 +15,6 @@ enum PointerMode: CaseIterable {
 @Observable
 final class PointerInput {
     private static let trackpadSpeed: CGFloat = 1.5
-    /// How far two fingers move for one step of the wheel.
-    private static let scrollStep: CGFloat = 16
     private static let doubleTapTime: Duration = .milliseconds(400)
     private static let doubleTapDistance: CGFloat = 24
 
@@ -40,10 +39,12 @@ final class PointerInput {
     @ObservationIgnored private var isPressing = false
     @ObservationIgnored private var lastTap: (place: CGPoint, time: ContinuousClock.Instant)?
     @ObservationIgnored private var twoFingers: TwoFingerGesture?
+    @ObservationIgnored private var scrolling: Scrolling
 
-    init(screenSize: ScreenSize, send: @escaping (ScreenInput) -> Void) {
+    init(screenSize: ScreenSize, platform: HostPlatform = .macOS, send: @escaping (ScreenInput) -> Void) {
         viewport = Viewport(screenSize: screenSize)
         position = CGPoint(x: screenSize.width / 2, y: screenSize.height / 2)
+        scrolling = Scrolling(pixelsPerStep: platform.pixelsPerWheelStep)
         self.send = send
     }
 
@@ -62,6 +63,7 @@ final class PointerInput {
     /// The empty space beside the picture is a trackpad. Close to an edge the owner more likely aims at
     /// something on the screen.
     func fingerLanded(at place: CGPoint) {
+        scrolling.stop()
         guard !isPressing else { return }
         let reach = viewport.picture.insetBy(dx: -Self.edgeTolerance, dy: -Self.edgeTolerance)
         let mode: PointerMode = isTrackpadOnly || !reach.contains(place) ? .trackpad : .touch
@@ -116,15 +118,33 @@ final class PointerInput {
             viewport.zoom(by: factor, around: place)
             viewport.pan(by: movement)
         case .scroll(let distance):
-            let (horizontal, vertical) = gesture.wheelSteps(for: distance, step: Self.scrollStep)
-            guard horizontal != 0 || vertical != 0 else { return }
             if mode == .touch { move(to: gesture.start) }
-            send(.scroll(at: point, horizontal: horizontal, vertical: vertical))
+            scroll(by: distance)
         }
     }
 
-    func twoFingersEnded() {
+    /// - Parameter velocity: How fast the fingers moved at the end, in points per second.
+    func twoFingersEnded(velocity: CGVector = .zero) {
+        if twoFingers?.isScrolling == true { scrolling.flick(velocity) }
         twoFingers = nil
+    }
+
+    var isGliding: Bool { scrolling.isGliding }
+
+    /// Moves a flicked page on. The view calls this for every frame it draws.
+    func glide(for seconds: TimeInterval) {
+        guard isGliding else { return }
+        scroll(by: scrolling.glide(for: seconds))
+    }
+
+    func stopGliding() {
+        scrolling.stop()
+    }
+
+    private func scroll(by distance: CGVector) {
+        let (horizontal, vertical) = scrolling.steps(for: distance, scale: viewport.scale)
+        guard horizontal != 0 || vertical != 0 else { return }
+        send(.scroll(at: point, horizontal: horizontal, vertical: vertical))
     }
 
     // MARK: Buttons
@@ -183,5 +203,17 @@ final class PointerInput {
         }
         lastTap = (place, time)
         return place
+    }
+}
+
+extension HostPlatform {
+    /// How far a page moves for one step of the wheel, in pixels of the computer. A Mac moves ten points, which are twenty pixels on a Retina
+    /// display, and the others about three lines of text.
+    fileprivate var pixelsPerWheelStep: CGFloat {
+        switch self {
+        case .macOS: 15
+        case .windows: 100
+        case .linux: 60
+        }
     }
 }

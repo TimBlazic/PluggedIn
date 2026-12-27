@@ -41,17 +41,19 @@ struct ConnectedScreen: View {
                 Button("Turn sideways", systemImage: "rotate.right") { turn(to: .landscapeRight) }
                 Menu("More", systemImage: "ellipsis") { menu }
             }
-            .sheet(isPresented: $isHelpShown) { GestureHelp() }
+            .sheet(isPresented: $isHelpShown) { GestureHelp(desktop: controls.desktop) }
             .onDisappear { turn(to: .portrait) }
     }
 
     private var bottomControls: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                KeyRow(keyboard: controls.keyboard, platform: model.host.platform)
-                if isKeyboardShown { keyboardButton.buttonStyle(.round(52)) }
-            }
-            if !isKeyboardShown {
+            if isKeyboardShown {
+                HStack(spacing: 8) {
+                    KeyRow(keyboard: controls.keyboard, platform: model.host.platform)
+                    keyboardButton.buttonStyle(.round(52))
+                }
+            } else {
+                DesktopRow(controls: controls)
                 HStack(spacing: 10) {
                     Button("Keyboard", systemImage: "keyboard") { isKeyboardShown = true }
                         .buttonStyle(.wide(.main))
@@ -69,6 +71,9 @@ struct ConnectedScreen: View {
             Button("Leave", systemImage: "xmark") { dismiss() }
             keyboardButton
             pasteButton
+            Button(controls.desktop.overview.name, systemImage: "rectangle.3.group") {
+                controls.perform(controls.desktop.overview)
+            }
             Button("Turn upright", systemImage: "rotate.left") { turn(to: .portrait) }
             Menu("More", systemImage: "ellipsis") { menu }
         }
@@ -108,8 +113,8 @@ struct ConnectedScreen: View {
             Button("Send to computer", systemImage: "arrow.up.doc") { model.sendPhoneClipboard() }
         }
         Menu("Shortcuts", systemImage: "command") {
-            ForEach(Shortcut.all(for: model.host.platform)) { shortcut in
-                Button(shortcut.name) { controls.keyboard.perform(shortcut.keys) }
+            ForEach(Shortcut.others(for: model.host.platform)) { shortcut in
+                Button(shortcut.name) { controls.perform(shortcut) }
             }
         }
         Button("Gestures", systemImage: "questionmark.circle") { isHelpShown = true }

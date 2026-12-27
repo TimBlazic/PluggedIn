@@ -93,10 +93,13 @@ Power opens a sheet with Lock, Sleep, Restart and Shut down, 60 high each. Every
 - Header with a rotate button on the right.
 - The computer's screen fills the full width from 130 down.
 - The empty area below it is the trackpad. "Slide here to move the pointer" fades after the first touch.
-- Key row in Fill, 52 high, 100 from the bottom: esc, tab, ctrl, opt, cmd.
+- Two fingers scroll. The page follows them and glides on after a flick.
+- Three fingers swipe between desktops (left and right), show every window (up) and the app's windows or the desktop (down). A light tap confirms it.
+- Desktop row in Fill, 52 high, 100 from the bottom, for the same with one tap: search, previous desktop, Mission Control, next desktop, switch apps. Windows and Linux get their own names.
+- While the keyboard is open, the key row takes its place: esc, ctrl, opt, shift, cmd, tab and the arrows.
 - At the bottom: Keyboard as the main button, then paste and switch display, 58 each, 10 apart.
 
-Sideways, the computer's screen is centered on black. A vertical toolbar (`#1C1C1E`, corner radius 30, buttons of 50) sits on the right: leave, keyboard, paste, switch display.
+Sideways, the computer's screen is centered on black. A vertical toolbar (`#1C1C1E`, corner radius 30, buttons of 50) sits on the right: leave, keyboard, paste, Mission Control, turn upright, more.
 
 ## Terminal
 

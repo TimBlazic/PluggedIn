@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GestureHelp: View {
+    let desktop: DesktopShortcuts
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -18,8 +20,13 @@ struct GestureHelp: View {
                 Section("Everywhere") {
                     LabeledContent("Right click", value: "Tap with two fingers")
                     LabeledContent("Scroll", value: "Move two fingers")
-                    LabeledContent("Zoom", value: "Pinch")
-                    LabeledContent("Move the picture", value: "Move three fingers")
+                    LabeledContent("Zoom and move the picture", value: "Pinch")
+                }
+                Section("Swipe with three fingers") {
+                    LabeledContent(desktop.previous.name, value: "Right")
+                    LabeledContent(desktop.next.name, value: "Left")
+                    LabeledContent(desktop.overview.name, value: "Up")
+                    LabeledContent(desktop.windows.name, value: "Down")
                 }
             }
             .navigationTitle("Gestures")
@@ -33,5 +40,5 @@ struct GestureHelp: View {
 }
 
 #Preview {
-    GestureHelp()
+    GestureHelp(desktop: DesktopShortcuts(for: .macOS))
 }
