@@ -22,4 +22,20 @@ struct InputQueueTests {
         while engine.receivedInput.count < expected.count { await Task.yield() }
         #expect(engine.receivedInput == expected)
     }
+
+    @Test func joinsScrollingThatWaits() async throws {
+        let engine = FakeScreenEngine()
+        let queue = InputQueue(engine: engine)
+        let point = ScreenPoint(x: 5, y: 5)
+        for _ in 1...4 { queue.add(.scroll(at: point, horizontal: 0, vertical: 3)) }
+        queue.add(.text("a"))
+        queue.add(.scroll(at: point, horizontal: 1, vertical: 0))
+
+        let expected: [ScreenInput] = [
+            .scroll(at: point, horizontal: 0, vertical: 12), .text("a"),
+            .scroll(at: point, horizontal: 1, vertical: 0),
+        ]
+        while engine.receivedInput.count < expected.count { await Task.yield() }
+        #expect(engine.receivedInput == expected)
+    }
 }

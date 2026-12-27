@@ -18,7 +18,7 @@ final class VNCEngine: ScreenEngine {
         var reading: Task<Void, Never>?
     }
 
-    private static let maximumWheelSteps = 50
+    private static let maximumWheelSteps = 100
 
     let events: AsyncStream<ScreenEvent>
     private let continuation: AsyncStream<ScreenEvent>.Continuation

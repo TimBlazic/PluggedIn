@@ -22,7 +22,8 @@ struct TwoFingerGesture {
     private var lastPlace: CGPoint
     private var lastTranslation = CGVector.zero
     private var lastScale: CGFloat = 1
-    private var remainder = CGVector.zero
+
+    var isScrolling: Bool { kind == .scrolling }
 
     init(start: CGPoint) {
         self.start = start
@@ -53,15 +54,5 @@ struct TwoFingerGesture {
             factor: scale / lastScale,
             movement: CGVector(dx: place.x - lastPlace.x, dy: place.y - lastPlace.y)
         )
-    }
-
-    /// The content follows the fingers, so moving them up scrolls down.
-    mutating func wheelSteps(for distance: CGVector, step: CGFloat) -> (horizontal: Int, vertical: Int) {
-        remainder.dx -= distance.dx
-        remainder.dy -= distance.dy
-        let steps = (horizontal: Int(remainder.dx / step), vertical: Int(remainder.dy / step))
-        remainder.dx -= CGFloat(steps.horizontal) * step
-        remainder.dy -= CGFloat(steps.vertical) * step
-        return steps
     }
 }
