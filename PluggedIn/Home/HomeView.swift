@@ -3,10 +3,12 @@ import ManageFeature
 import PluggedInCore
 import SecureStore
 import SwiftUI
+import TerminalFeature
 
 enum Route: Hashable {
     case computer(Host.ID)
     case screen(Host.ID)
+    case terminal(Host.ID)
 }
 
 struct HomeView: View {
@@ -153,12 +155,16 @@ struct HomeView: View {
         switch route {
         case .computer(let id):
             if let host = app.hosts.first(where: { $0.id == id }) {
-                HostDetailView(host: host)
+                HostDetailView(host: host) { path.append($0) }
                     .onAppear { lastComputer = id.uuidString }
             }
         case .screen(let id):
             if let host = app.hosts.first(where: { $0.id == id }) {
                 RemoteScreenPage(host: host)
+            }
+        case .terminal(let id):
+            if let host = app.hosts.first(where: { $0.id == id }) {
+                TerminalScreen(host: host, connector: app.dependencies.sessions)
             }
         }
     }

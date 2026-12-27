@@ -4,7 +4,7 @@ An iPhone app for reaching your own computers: a terminal, the screen, files and
 
 Everything travels through one SSH connection inside your [Tailscale](https://tailscale.com) network. There is no Plugged In server and nothing of ours to install on the computers.
 
-> **Early development.** The app stores a list of computers. It can't connect to them yet.
+> **Early development.** The app has been tested in the simulator, but not yet with many real computers. Expect rough edges.
 
 ## Build it
 
@@ -20,6 +20,7 @@ Turn on the `-demo` launch argument in the scheme to start with sample computers
 | Package | Job |
 | --- | --- |
 | `PluggedInCore` | Shared types, the interfaces between packages, and fakes for tests and previews |
+| `DesignSystem` | Colors, type and shared controls |
 | `SecureStore` | Device key, passwords, pinned computer identities, Face ID |
 | `SSHTransport` | Connections, commands, shells, tunnels and file transfer |
 | `TerminalFeature` | The terminal |

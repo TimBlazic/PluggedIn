@@ -4,9 +4,9 @@ import SwiftUI
 import Testing
 
 @MainActor
-struct ManageScreenTests {
+struct ComputerScreenTests {
     @Test func renders() {
-        let screen = ManageScreen(host: Host.samples[0], connector: FakeHostConnector())
+        let screen = ComputerScreen(host: Host.samples[0], connector: FakeHostConnector(), openTerminal: {})
         #expect(ImageRenderer(content: screen.frame(width: 400, height: 800)).uiImage != nil)
     }
 }

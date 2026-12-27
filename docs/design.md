@@ -146,7 +146,13 @@ Each is 880 × 712 pixels with a transparent background, and the same file works
 | Lock, sleep, restart | `lock`, `moon`, `arrow.clockwise` |
 | Send, full terminal | `arrow.up`, `arrow.up.left.and.arrow.down.right` |
 
-## Not decided yet
+## Built without a drawing
 
-- **Which picture a computer gets.** `Host` knows the platform but not the kind of machine. It needs a new property, filled in during setup and changeable by the owner. Until then use `mac-mini`, `desktop` and `server` for macOS, Windows and Linux.
-- **Screens not drawn:** Home without computers, a computer that can't be reached, search results, and browsing inside a folder.
+These follow the rest of the design and can still change:
+
+- Home without computers, and search results.
+- A computer that can't be reached: the picture is dimmed, the actions stay, and the rows make way for the reason, "Try again" and, if the computer can be woken, "Wake".
+
+Not drawn or built yet: browsing inside a folder.
+
+A computer's kind is read from the computer while pairing, and the owner can change it.
