@@ -24,6 +24,25 @@ struct TunnelTests {
         await tunnel.close()
     }
 
+    /// The replies are still on their way when the local side ends, whatever the size.
+    @Test(arguments: [1, 70_000, 1_000_000])
+    func deliversRepliesAfterTheLocalSideEnds(size: Int) async throws {
+        let phone = try await PairedPhone()
+        defer { phone.server.stop() }
+        let service = try await EchoService()
+        defer { service.stop() }
+        let session = try await phone.connect()
+        for _ in 0..<10 {
+            let tunnel = try await session.openTunnel(to: service.port)
+            let data = randomData(size)
+            let received = try await exchange(data, with: tunnel.localPort)
+            #expect(received.count == size)
+            let isSame = received == data
+            #expect(isSame)
+            await tunnel.close()
+        }
+    }
+
     @Test func acceptsOneConnection() async throws {
         let phone = try await PairedPhone()
         defer { phone.server.stop() }
@@ -160,11 +179,17 @@ private struct EchoService {
 
     private final class Echo: ChannelInboundHandler {
         typealias InboundIn = ByteBuffer
+        private var lastWrite: EventLoopFuture<Void>?
+
         func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-            context.channel.writeAndFlush(unwrapInboundIn(data), promise: nil)
+            lastWrite = context.writeAndFlush(data)
         }
+
         func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
-            if case ChannelEvent.inputClosed = event { context.close(mode: .output, promise: nil) }
+            guard case ChannelEvent.inputClosed = event else { return }
+            // Closing sooner would drop what a slow reader hasn't taken yet.
+            let written = lastWrite ?? context.eventLoop.makeSucceededVoidFuture()
+            written.whenComplete { [channel = context.channel] _ in channel.close(promise: nil) }
         }
     }
 }

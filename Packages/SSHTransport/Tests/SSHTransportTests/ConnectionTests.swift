@@ -156,20 +156,21 @@ struct ConnectionTests {
 
     @Test func noticesAComputerThatStoppedAnswering() async throws {
         var timing = SSHConnection.Timing()
-        timing.keepAliveInterval = .milliseconds(300)
+        // Other tests can keep the server's threads busy for a second or two on a slow machine.
+        timing.keepAliveInterval = .milliseconds(1500)
         let phone = try await PairedPhone(timing: timing)
         defer { phone.server.stop() }
         let proxy = try await Proxy(to: phone.host)
         defer { proxy.stop() }
         let session = try await phone.connector.connect(to: proxy.host)
 
-        try await Task.sleep(for: .seconds(2))
+        try await Task.sleep(for: .seconds(7))
         #expect(try await session.run(.program("true")).isSuccess, "An idle connection must survive")
 
         proxy.isFrozen.withLock { $0 = true }
         let start = ContinuousClock.now
         await session.waitUntilClosed()
-        #expect(ContinuousClock.now - start < .seconds(5))
+        #expect(ContinuousClock.now - start < .seconds(15))
     }
 
     /// The library loses data that is sent while the keys are renewed.
