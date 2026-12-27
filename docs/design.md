@@ -1,6 +1,6 @@
 # Design
 
-Plain white or black pages, large type and a picture of each computer. Color appears only in status dots, in destructive text and on the computers' own screens.
+Plain white or black pages, large type and a picture of each computer. Color appears only in status dots, in destructive text on the computers' own screens and on the screen in the logo.
 
 Sizes are in points on a 390 × 844 screen. On other sizes, keep the margins and let the content stretch. Vertical positions are measured from the top of the screen; use the safe area rather than fixed numbers.
 
@@ -135,6 +135,45 @@ They are in `PluggedIn/Assets.xcassets/Machines`, used as `Image("Machines/mac-m
 | `server` | Linux server |
 
 Each is 880 × 712 pixels with a transparent background, and the same file works in light and dark mode. Hide them from VoiceOver, because the name is always next to them.
+
+## Icon and logo
+
+A computer screen that is also a plug. The lit screen is the only color.
+
+- **App icon:** `AppIcon`, with light, dark and tinted versions. iOS picks one to match the owner's Home Screen.
+- **Logo:** `Image("Logo")`, a vector for light and dark. Next to the name, the logo is 60 high, with 18 of space and "Plugged In" in 50 semibold, tracking -2.25. Scale them together.
+
+The shapes on a 1024 × 1024 grid, for drawing the logo in parts:
+
+| Part | Position and size | Corner radius | Fill |
+| --- | --- | --- | --- |
+| Frame | 212, 232, 600 × 420 | 112 | Ink |
+| Screen | 262, 282, 500 × 320 | 64 | Page when off, gradient when lit |
+| Left prong | 372, 620, 68 × 180 | 34 at the bottom | Ink |
+| Right prong | 584, 620, 68 × 180 | 34 at the bottom | Ink |
+
+The gradient runs from the top left to the bottom right: `#16247A`, `#6D5BFF` in the middle, `#FFB184`.
+
+## Splash
+
+The plug goes in, the screen lights up, and you move through it into Home. It plays once when the app starts, not when it returns from the background.
+
+The launch screen iOS shows first is a plain Page color, so the splash begins without a jump. The 1024 grid is drawn 210 wide and centered, with the middle of the screen 376 from the top on an 844 high phone. "Plugged In" is centered below, 30 semibold, tracking -1.2, with its top 499 from the top.
+
+| Time | What moves | How |
+| --- | --- | --- |
+| 0 to 0.35 s | Prongs | Slide down out of the frame from 170 grid units higher, behind the frame, with a slight bounce |
+| 0.35 to 0.7 s | Screen | Gradient flickers on: opacity 0, 0.7, 0.2, 1 |
+| 0.45 to 0.75 s | Name | Fades in and rises 10 |
+| 1.1 to 1.2 s | Name | Fades out |
+| 1.15 to 1.6 s | Logo | Scales from 1 to 28 around the middle of the screen, curve 0.7, 0, 0.3, 1, then fades out |
+| 1.4 to 1.8 s | Home | Fades in and scales from 0.94 to 1, curve 0.2, 0.9, 0.2, 1 |
+
+- **Face ID:** the screen stays off until the owner is confirmed, so the light means "unlocked". The prongs move while Face ID runs, and the rest follows after it succeeds. If it fails, the logo stays with its screen off, with the message and "Unlock" below it instead of the name.
+- **Nothing of Home shows before the app is unlocked.** The splash never delays or replaces the lock.
+- **Touch:** a tap skips to Home once the app is unlocked.
+- **Reduce Motion:** the logo is shown with its screen lit, then fades into Home in 0.3 s.
+- **VoiceOver:** hide the animation and move focus to Home when it ends.
 
 ## Symbols
 
