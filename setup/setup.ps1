@@ -1,0 +1,599 @@
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
+
+<#
+.SYNOPSIS
+Prepares a Windows computer for Plugged In and shows its pairing code.
+
+.DESCRIPTION
+README.md in this folder lists every change this script makes.
+
+.PARAMETER Screen
+Auto uses Remote Desktop where Windows has it, and TightVNC on Windows Home.
+
+.PARAMETER User
+The account to connect to. By default, the one signed in at this computer.
+
+.PARAMETER Undo
+Reverses the changes this script made.
+
+.PARAMETER Yes
+Doesn't ask questions.
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Auto', 'Rdp', 'Vnc', 'Off')]
+    [string]$Screen = 'Auto',
+    [string]$User,
+    [switch]$Undo,
+    [switch]$Yes
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$ChangesKey = 'HKLM:\SOFTWARE\PluggedInSetup'
+$SshFolder = Join-Path $env:ProgramData 'ssh'
+$AdminKeys = Join-Path $SshFolder 'administrators_authorized_keys'
+$SshCapability = 'OpenSSH.Server~~~~0.0.1.0'
+$DefaultSshRule = 'OpenSSH-Server-In-TCP'
+$SshRule = 'PluggedIn-SSH-In'
+$TailscaleRanges = '100.64.0.0/10', 'fd7a:115c:a1e0::/48'
+$TerminalServer = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
+$RdpListener = "$TerminalServer\WinStations\RDP-Tcp"
+$VncKey = 'HKLM:\SOFTWARE\TightVNC\Server'
+$VncPackage = 'GlavSoft.TightVNC'
+
+function Confirm-Step([string]$Question) {
+    if (-not $Yes -and (Read-Host "$Question [y/N]") -notin 'y', 'yes') {
+        throw 'Stopped. Nothing was changed.'
+    }
+}
+
+function Get-RegistryValue([string]$Path, [string]$Name) {
+    $item = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    if ($item) { $item.GetValue($Name) }
+}
+
+# Changes are written down before they are made, so an interrupted run can still be undone.
+# The registry key is writable only by administrators, unlike a new folder in ProgramData.
+
+function Save-Change([string]$Name, $PreviousValue = 1) {
+    if (-not (Test-Path $ChangesKey)) { New-Item $ChangesKey -Force | Out-Null }
+    if ($null -eq (Get-RegistryValue $ChangesKey $Name)) {
+        Set-ItemProperty $ChangesKey $Name $PreviousValue
+    }
+}
+
+function Get-Change([string]$Name) { Get-RegistryValue $ChangesKey $Name }
+
+function Remove-Change([string]$Name) { Remove-ItemProperty $ChangesKey $Name }
+
+function Test-Port([int]$Port) {
+    $client = New-Object Net.Sockets.TcpClient
+    try { $client.Connect('127.0.0.1', $Port); $true } catch { $false } finally { $client.Dispose() }
+}
+
+function Wait-Until([scriptblock]$Condition) {
+    foreach ($attempt in 1..30) {
+        if (& $Condition) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    $false
+}
+
+# Tailscale
+
+function Get-TailscaleAddress {
+    $cli = Get-Command tailscale -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    if (-not $cli) { $cli = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe' }
+    if (-not (Test-Path $cli)) {
+        throw 'Install Tailscale and sign in, then run this again: https://tailscale.com/download'
+    }
+
+    $status = (& $cli status --json --peers=false) -join "`n" | ConvertFrom-Json
+    if ($status.BackendState -ne 'Running') {
+        throw "Tailscale isn't connected. Open it, sign in, then run this again."
+    }
+    if ($status.CurrentTailnet.MagicDNSEnabled -and $status.Self.DNSName) {
+        $status.Self.DNSName.TrimEnd('.')
+    } else {
+        $status.Self.TailscaleIPs | Where-Object { $_ -notmatch ':' } | Select-Object -First 1
+    }
+}
+
+# Accounts
+
+# An administrator may approve this script for someone else, so the current account can be the wrong one.
+function Get-AccountName {
+    $account = $User
+    if (-not $account) { $account = (Get-CimInstance Win32_ComputerSystem).UserName }
+    if (-not $account) { $account = "$env:USERDOMAIN\$env:USERNAME" }
+    $account -replace "^$([regex]::Escape($env:COMPUTERNAME))\\", ''
+}
+
+function Get-ProfileFolder([string]$Account) {
+    $sid = (New-Object Security.Principal.NTAccount $Account).Translate([Security.Principal.SecurityIdentifier])
+    Get-RegistryValue "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" 'ProfileImagePath'
+}
+
+# SSH
+
+function Enable-Ssh {
+    $service = Get-Service sshd -ErrorAction SilentlyContinue
+    if (-not $service) {
+        Write-Host 'Installing OpenSSH Server from Windows Update. This can take a few minutes.'
+        Save-Change SshInstalled
+        Add-WindowsCapability -Online -Name $SshCapability | Out-Null
+        $service = Get-Service sshd
+    }
+
+    if ($service.Status -ne 'Running') {
+        Write-Host 'Turning on SSH for devices in your Tailscale network'
+        Save-Change SshStartType ([string]$service.StartType)
+        if (-not (Get-NetFirewallRule -Name $SshRule -ErrorAction SilentlyContinue)) {
+            New-NetFirewallRule -Name $SshRule -DisplayName 'Plugged In: SSH from Tailscale' -Direction Inbound `
+                -Protocol TCP -LocalPort (Get-SshPort) -RemoteAddress $TailscaleRanges -Action Allow | Out-Null
+        }
+        Disable-DefaultSshRule
+        Set-Service sshd -StartupType Automatic
+        Start-Service sshd
+    } elseif (-not (Get-Change SshStartType)) {
+        Write-Host 'SSH was already on, so who can reach it stays as it is.'
+    }
+
+    # Windows ignores this file unless only Administrators and SYSTEM can change it.
+    if (-not (Test-Path $AdminKeys)) {
+        New-Item $AdminKeys -ItemType File | Out-Null
+        icacls $AdminKeys /inheritance:r /grant '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Couldn't protect $AdminKeys." }
+    }
+}
+
+# The rule Windows adds for SSH lets in the local network too.
+function Disable-DefaultSshRule {
+    $rule = Get-NetFirewallRule -Name $DefaultSshRule -ErrorAction SilentlyContinue
+    if ($rule -and $rule.Enabled -eq 'True') {
+        Save-Change DefaultSshRule
+        $rule | Disable-NetFirewallRule
+    }
+}
+
+function Get-SshPort {
+    $config = Join-Path $SshFolder 'sshd_config'
+    $line = if (Test-Path $config) { Select-String $config -Pattern '^\s*Port\s+(\d+)' | Select-Object -First 1 }
+    if ($line) { [int]$line.Matches[0].Groups[1].Value } else { 22 }
+}
+
+# The app supports Ed25519 and ECDSA host keys, not RSA.
+function Get-HostFingerprint {
+    $files = 'ed25519', 'ecdsa' | ForEach-Object { Join-Path $SshFolder "ssh_host_${_}_key.pub" }
+    if (-not (Wait-Until { $files | Where-Object { Test-Path $_ } })) {
+        throw 'SSH has no Ed25519 or ECDSA host key, which the app needs.'
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    foreach ($file in $files | Where-Object { Test-Path $_ }) {
+        $key = [Convert]::FromBase64String((Get-Content $file -TotalCount 1).Split(' ')[1])
+        'SHA256:' + [Convert]::ToBase64String($sha.ComputeHash($key)).TrimEnd('=')
+    }
+}
+
+function Remove-PhoneKey {
+    $files = @($AdminKeys)
+    $userFolder = Get-ProfileFolder (Get-AccountName)
+    if ($userFolder) { $files += Join-Path $userFolder '.ssh\authorized_keys' }
+
+    foreach ($file in $files | Where-Object { Test-Path $_ }) {
+        $lines = @(Get-Content $file)
+        $kept = @($lines | Where-Object { $_ -notmatch '^ecdsa-sha2-nistp256 \S+ pluggedin-' })
+        if ($kept.Count -lt $lines.Count) {
+            Write-Host "Removing the keys of paired phones from $file"
+            [IO.File]::WriteAllLines($file, [string[]]$kept)
+        }
+    }
+}
+
+# Screen sharing
+
+function Test-WindowsHome {
+    (Get-RegistryValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' 'EditionID') -like 'Core*'
+}
+
+# Leaves Windows Firewall closed for Remote Desktop, because the app reaches it through SSH.
+function Enable-RemoteDesktop {
+    if ((Get-RegistryValue $TerminalServer 'fDenyTSConnections') -ne 0) {
+        Write-Host 'Turning on Remote Desktop'
+        Save-Change RdpNetworkLogin ([int](Get-RegistryValue $RdpListener 'UserAuthentication'))
+        Save-Change RdpEnabled
+        Set-ItemProperty $RdpListener UserAuthentication 1
+        Set-ItemProperty $TerminalServer fDenyTSConnections 0
+        Start-Service TermService
+    }
+    $port = Get-RegistryValue $RdpListener 'PortNumber'
+    if (-not (Wait-Until { Test-Port $port })) {
+        Write-Warning "Remote Desktop isn't answering on port $port. A policy may be blocking it."
+    }
+    "rdp:$port"
+}
+
+function Enable-TightVnc {
+    if (-not (Get-Service tvnserver -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Warning ('Screen sharing needs winget to install TightVNC. Install "App Installer" ' +
+                'from the Microsoft Store, then run this again.')
+            return
+        }
+        Write-Host 'Installing TightVNC'
+        Save-Change TightVnc
+
+        # Settings go in first, so the server never runs without a password or open to the network.
+        New-Item $VncKey -Force | Out-Null
+        Set-ItemProperty $VncKey AllowLoopback 1
+        Set-ItemProperty $VncKey LoopbackOnly 1
+        Set-ItemProperty $VncKey AcceptHttpConnections 0
+        Set-ItemProperty $VncKey UseVncAuthentication 1
+        Set-ItemProperty $VncKey Password (Protect-VncPassword (New-VncPassword))
+
+        winget install --id $VncPackage --exact --source winget --disable-interactivity `
+            --accept-package-agreements --accept-source-agreements `
+            --override '/quiet /norestart ADDLOCAL=Server SERVER_REGISTER_AS_SERVICE=1 SERVER_ADD_FIREWALL_EXCEPTION=0' |
+            Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Couldn't install TightVNC." }
+        if ((Get-RegistryValue $VncKey 'LoopbackOnly') -ne 1) {
+            Stop-Service tvnserver
+            throw 'TightVNC ignored its settings, so it was stopped. Run this again with -Undo.'
+        }
+    }
+
+    $port = Get-RegistryValue $VncKey 'RfbPort'
+    if (-not $port) { $port = 5900 }
+    if (-not (Wait-Until { Test-Port $port })) {
+        Write-Warning ("TightVNC isn't answering on port $port. In its settings, allow loopback connections.")
+    }
+    "vnc:$port"
+}
+
+function New-VncPassword {
+    $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789+'
+    $bytes = New-Object byte[] 8
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($bytes)
+    -join ($bytes | ForEach-Object { $alphabet[$_ -band 31] })
+}
+
+# TightVNC stores its password encrypted with a fixed, public key. This is its file format, not protection.
+function New-VncCipher {
+    $des = [Security.Cryptography.DES]::Create()
+    $des.Mode = 'ECB'
+    $des.Padding = 'None'
+    $des.Key = [byte[]](0xE8, 0x4A, 0xD6, 0x60, 0xC4, 0x72, 0x1A, 0xE0)
+    $des
+}
+
+function Protect-VncPassword([string]$Password) {
+    $bytes = [Text.Encoding]::ASCII.GetBytes($Password.PadRight(8, [char]0))
+    , (New-VncCipher).CreateEncryptor().TransformFinalBlock($bytes, 0, 8)
+}
+
+function Get-VncPassword {
+    $bytes = (New-VncCipher).CreateDecryptor().TransformFinalBlock((Get-RegistryValue $VncKey 'Password'), 0, 8)
+    [Text.Encoding]::ASCII.GetString($bytes).TrimEnd([char]0)
+}
+
+# Pairing code
+
+# Returns the MAC address only when the network card is set to wake the computer.
+function Get-WakeAddress {
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Sort-Object { $_.RouteMetric + $_.InterfaceMetric } |
+        Where-Object { Get-NetAdapter -Physical -InterfaceIndex $_.InterfaceIndex -ErrorAction SilentlyContinue } |
+        Select-Object -First 1
+    if (-not $route) { return }
+    $adapter = Get-NetAdapter -InterfaceIndex $route.InterfaceIndex
+    $power = $adapter | Get-NetAdapterPowerManagement -ErrorAction SilentlyContinue
+    if ($power -and $power.WakeOnMagicPacket -eq 'Enabled') { $adapter.MacAddress }
+}
+
+# The format is described in docs/pairing-code.md.
+function Get-PairingCode([string]$Address, [string]$Account, [string]$ScreenMethod, [string[]]$Fingerprints) {
+    $fields = @(
+        'v=1'
+        'name=' + [Uri]::EscapeDataString($env:COMPUTERNAME)
+        'addr=' + [Uri]::EscapeDataString($Address)
+        'user=' + [Uri]::EscapeDataString($Account)
+        'os=windows'
+    )
+    $port = Get-SshPort
+    if ($port -ne 22) { $fields += "port=$port" }
+    if ($ScreenMethod) { $fields += "screen=$ScreenMethod" }
+    $wake = Get-WakeAddress
+    if ($wake) { $fields += "mac=$wake" }
+    $fields += $Fingerprints | ForEach-Object { 'fp=' + [Uri]::EscapeDataString($_) }
+    'pluggedin://pair?' + ($fields -join '&')
+}
+
+# QR code (ISO/IEC 18004): byte mode, error correction level L, versions 1 to 20.
+# Windows has no QR generator, and this code should not pass through a website.
+
+function Get-QrErrorCorrection([byte[]]$Data, [int]$Length) {
+    $exp = New-Object int[] 512
+    $log = New-Object int[] 256
+    $value = 1
+    foreach ($i in 0..254) {
+        $exp[$i] = $exp[$i + 255] = $value
+        $log[$value] = $i
+        $value = $value -shl 1
+        if ($value -gt 255) { $value = $value -bxor 0x11D }
+    }
+
+    $generator = New-Object int[] $Length
+    $generator[$Length - 1] = 1
+    for ($root = 0; $root -lt $Length; $root++) {
+        for ($i = 0; $i -lt $Length; $i++) {
+            $product = if ($generator[$i]) { $exp[$log[$generator[$i]] + $root] } else { 0 }
+            $next = if ($i + 1 -lt $Length) { $generator[$i + 1] } else { 0 }
+            $generator[$i] = $product -bxor $next
+        }
+    }
+
+    $remainder = New-Object int[] $Length
+    foreach ($byte in $Data) {
+        $factor = $byte -bxor $remainder[0]
+        for ($i = 0; $i -lt $Length; $i++) {
+            $product = if ($factor -and $generator[$i]) { $exp[$log[$factor] + $log[$generator[$i]]] } else { 0 }
+            $next = if ($i + 1 -lt $Length) { $remainder[$i + 1] } else { 0 }
+            $remainder[$i] = $product -bxor $next
+        }
+    }
+    , [byte[]]$remainder
+}
+
+function Get-QrCodeword([byte[]]$Text) {
+    $eccLengths = 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28
+    $blockCounts = 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8
+
+    foreach ($version in 1..20) {
+        $modules = (16 * $version + 128) * $version + 64
+        if ($version -ge 2) {
+            $alignments = [Math]::Floor($version / 7) + 2
+            $modules -= (25 * $alignments - 10) * $alignments - 55
+            if ($version -ge 7) { $modules -= 36 }
+        }
+        $total = [int][Math]::Floor($modules / 8)
+        $blocks = $blockCounts[$version - 1]
+        $eccLength = $eccLengths[$version - 1]
+        $capacity = $total - $blocks * $eccLength
+        $lengthBits = if ($version -lt 10) { 8 } else { 16 }
+        if (4 + $lengthBits + 8 * $Text.Count -le 8 * $capacity) { break }
+        if ($version -eq 20) { throw 'The pairing code is too long.' }
+    }
+
+    $bits = '0100' + [Convert]::ToString($Text.Count, 2).PadLeft($lengthBits, '0') +
+        -join ($Text | ForEach-Object { [Convert]::ToString($_, 2).PadLeft(8, '0') })
+    $bits = $bits.PadRight([Math]::Min($bits.Length + 4, 8 * $capacity), '0')
+    $bits = $bits.PadRight([int][Math]::Ceiling($bits.Length / 8) * 8, '0')
+    $data = New-Object byte[] $capacity
+    for ($i = 0; $i -lt $capacity; $i++) {
+        $data[$i] = if (8 * $i -lt $bits.Length) {
+            [Convert]::ToByte($bits.Substring(8 * $i, 8), 2)
+        } elseif (($i - $bits.Length / 8) % 2) { 0x11 } else { 0xEC }
+    }
+
+    $shortLength = [int][Math]::Floor($capacity / $blocks)
+    $shortBlocks = $blocks - $capacity % $blocks
+    $dataBlocks = @()
+    $eccBlocks = @()
+    $start = 0
+    for ($block = 0; $block -lt $blocks; $block++) {
+        $length = $shortLength + [int]($block -ge $shortBlocks)
+        $part = [byte[]]$data[$start..($start + $length - 1)]
+        $dataBlocks += , $part
+        $eccBlocks += , (Get-QrErrorCorrection $part $eccLength)
+        $start += $length
+    }
+
+    $codewords = New-Object Collections.Generic.List[byte]
+    for ($i = 0; $i -le $shortLength; $i++) {
+        foreach ($part in $dataBlocks) { if ($i -lt $part.Count) { $codewords.Add($part[$i]) } }
+    }
+    for ($i = 0; $i -lt $eccLength; $i++) {
+        foreach ($part in $eccBlocks) { $codewords.Add($part[$i]) }
+    }
+    [pscustomobject]@{ Version = $version; Codewords = $codewords }
+}
+
+# Returns rows of squares, true for dark.
+function Get-QrMatrix([string]$Text) {
+    $message = Get-QrCodeword ([Text.Encoding]::UTF8.GetBytes($Text))
+    $version = $message.Version
+    $size = 17 + 4 * $version
+    $dark = New-Object 'bool[,]' $size, $size
+    $reserved = New-Object 'bool[,]' $size, $size
+
+    function Set-Square([int]$Row, [int]$Column, [bool]$IsDark) {
+        $dark[$Row, $Column] = $IsDark
+        $reserved[$Row, $Column] = $true
+    }
+
+    foreach ($i in 0..($size - 1)) {
+        Set-Square 6 $i ($i % 2 -eq 0)
+        Set-Square $i 6 ($i % 2 -eq 0)
+    }
+
+    foreach ($center in @(3, 3), @(3, ($size - 4)), @(($size - 4), 3)) {
+        foreach ($y in -4..4) {
+            foreach ($x in -4..4) {
+                $row = $center[0] + $y
+                $column = $center[1] + $x
+                if ($row -lt 0 -or $column -lt 0 -or $row -ge $size -or $column -ge $size) { continue }
+                $distance = [Math]::Max([Math]::Abs($x), [Math]::Abs($y))
+                Set-Square $row $column ($distance -notin 2, 4)
+            }
+        }
+    }
+
+    if ($version -ge 2) {
+        $count = [int][Math]::Floor($version / 7) + 2
+        $step = [int][Math]::Floor(($version * 8 + $count * 3 + 5) / ($count * 4 - 4)) * 2
+        $positions = @(6) + @(for ($i = $count - 2; $i -ge 0; $i--) { $size - 7 - $i * $step })
+        $last = $positions[-1]
+        foreach ($centerRow in $positions) {
+            foreach ($centerColumn in $positions) {
+                if ("$centerRow,$centerColumn" -in '6,6', "6,$last", "$last,6") { continue }
+                foreach ($y in -2..2) {
+                    foreach ($x in -2..2) {
+                        $distance = [Math]::Max([Math]::Abs($x), [Math]::Abs($y))
+                        Set-Square ($centerRow + $y) ($centerColumn + $x) ($distance -ne 1)
+                    }
+                }
+            }
+        }
+    }
+
+    if ($version -ge 7) {
+        $remainder = $version
+        foreach ($i in 1..12) { $remainder = ($remainder -shl 1) -bxor (($remainder -shr 11) * 0x1F25) }
+        $bits = ($version -shl 12) -bor $remainder
+        foreach ($i in 0..17) {
+            $isDark = [bool](($bits -shr $i) -band 1)
+            $near = [int][Math]::Floor($i / 3)
+            $far = $size - 11 + $i % 3
+            Set-Square $near $far $isDark
+            Set-Square $far $near $isDark
+        }
+    }
+
+    # Level L with mask 0. The standard picks the best looking of eight masks, but readers accept any.
+    $format = 0x77C4
+    foreach ($i in 0..14) {
+        $isDark = [bool](($format -shr $i) -band 1)
+        $row = if ($i -lt 6) { $i } elseif ($i -lt 8) { $i + 1 } else { $size - 15 + $i }
+        $column = if ($i -lt 8) { $size - 1 - $i } elseif ($i -eq 8) { 7 } else { 14 - $i }
+        Set-Square $row 8 $isDark
+        Set-Square 8 $column $isDark
+    }
+    Set-Square ($size - 8) 8 $true
+
+    $index = 0
+    $upward = $true
+    for ($right = $size - 1; $right -ge 1; $right -= 2) {
+        if ($right -eq 6) { $right = 5 }
+        for ($i = 0; $i -lt $size; $i++) {
+            $row = if ($upward) { $size - 1 - $i } else { $i }
+            foreach ($column in $right, ($right - 1)) {
+                if ($reserved[$row, $column]) { continue }
+                $bit = 0
+                if ($index -lt 8 * $message.Codewords.Count) {
+                    $bit = ($message.Codewords[$index -shr 3] -shr (7 - ($index -band 7))) -band 1
+                }
+                $dark[$row, $column] = [bool]$bit -xor (($row + $column) % 2 -eq 0)
+                $index++
+            }
+        }
+        $upward = -not $upward
+    }
+    , $dark
+}
+
+function Show-QrCode([string]$Text) {
+    $dark = Get-QrMatrix $Text
+    $size = $dark.GetLength(0)
+    $margin = 2
+    $blocks = ' ', [string][char]0x2580, [string][char]0x2584, [string][char]0x2588
+    for ($row = -$margin; $row -lt $size + $margin; $row += 2) {
+        $line = ''
+        for ($column = -$margin; $column -lt $size + $margin; $column++) {
+            $index = 0
+            if ($column -ge 0 -and $column -lt $size) {
+                if ($row -ge 0 -and $row -lt $size -and $dark[$row, $column]) { $index += 1 }
+                if ($row + 1 -ge 0 -and $row + 1 -lt $size -and $dark[($row + 1), $column]) { $index += 2 }
+            }
+            $line += $blocks[$index]
+        }
+        Write-Host $line -ForegroundColor Black -BackgroundColor White
+    }
+}
+
+# Commands
+
+function Invoke-Setup {
+    $address = Get-TailscaleAddress
+    $account = Get-AccountName
+
+    $method = $Screen
+    if ($method -eq 'Auto') { $method = if (Test-WindowsHome) { 'Vnc' } else { 'Rdp' } }
+
+    Write-Host "This turns on SSH if it's off, sets up screen sharing, and shows a pairing code for $account."
+    if ($method -eq 'Vnc') { Write-Host 'It installs TightVNC, because Windows Home has no Remote Desktop.' }
+    Confirm-Step 'Continue?'
+
+    Enable-Ssh
+    $screenMethod = switch ($method) {
+        'Rdp' { Enable-RemoteDesktop }
+        'Vnc' { Enable-TightVnc }
+    }
+    if (-not $screenMethod) { Write-Warning 'Screen sharing is off. Everything else in the app still works.' }
+
+    $fingerprints = @(Get-HostFingerprint)
+    Write-Host ''
+    Show-QrCode (Get-PairingCode $address $account $screenMethod $fingerprints)
+    Write-Host ''
+    Write-Host "Scan this with the Plugged In app. If you can't see all of it, make this window taller."
+    Write-Host "Address:          $address"
+    Write-Host "Account:          $account"
+    foreach ($fingerprint in $fingerprints) { Write-Host "Fingerprint:      $fingerprint" }
+    if ($method -eq 'Vnc' -and (Get-Change TightVnc)) { Write-Host "Screen password:  $(Get-VncPassword)" }
+}
+
+function Invoke-Undo {
+    Confirm-Step 'Reverse the changes setup made and remove paired phones?'
+    Remove-PhoneKey
+
+    if (-not (Test-Path $ChangesKey)) {
+        Write-Host 'Setup changed nothing else on this computer.'
+        return
+    }
+
+    if (Get-Change TightVnc) {
+        Write-Host 'Removing TightVNC'
+        if (Get-Service tvnserver -ErrorAction SilentlyContinue) {
+            winget uninstall --id $VncPackage --exact --silent --disable-interactivity --accept-source-agreements |
+                Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't remove TightVNC." }
+        }
+        Remove-Item (Split-Path $VncKey) -Recurse -ErrorAction SilentlyContinue
+        Remove-Change TightVnc
+    }
+
+    if (Get-Change RdpEnabled) {
+        Write-Host 'Turning off Remote Desktop'
+        Set-ItemProperty $TerminalServer fDenyTSConnections 1
+        Set-ItemProperty $RdpListener UserAuthentication (Get-Change RdpNetworkLogin)
+        Remove-Change RdpEnabled
+        Remove-Change RdpNetworkLogin
+    }
+
+    $startType = Get-Change SshStartType
+    if ($startType) {
+        Write-Host 'Turning off SSH'
+        Stop-Service sshd -Force
+        Set-Service sshd -StartupType $startType
+        Remove-NetFirewallRule -Name $SshRule -ErrorAction SilentlyContinue
+        if (Get-Change DefaultSshRule) {
+            Enable-NetFirewallRule -Name $DefaultSshRule -ErrorAction SilentlyContinue
+            Remove-Change DefaultSshRule
+        }
+        Remove-Change SshStartType
+    }
+    if (Get-Change SshInstalled) {
+        Write-Host 'Removing OpenSSH Server'
+        Remove-WindowsCapability -Online -Name $SshCapability | Out-Null
+        Remove-Change SshInstalled
+    }
+
+    Remove-Item $ChangesKey
+    Write-Host 'Done.'
+}
+
+if ($Undo) { Invoke-Undo } else { Invoke-Setup }
