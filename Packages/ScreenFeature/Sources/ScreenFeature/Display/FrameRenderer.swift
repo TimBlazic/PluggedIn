@@ -35,25 +35,11 @@ final class FrameRenderer {
     ) -> (any MTLCommandBuffer)? {
         guard let commands = queue.makeCommandBuffer(), let texture = texture(for: frame) else { return nil }
 
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        pass.colorAttachments[0].storeAction = .store
-        commands.makeRenderCommandEncoder(descriptor: pass)?.endEncoding()
-
-        let visible = picture.intersection(CGRect(x: 0, y: 0, width: target.width, height: target.height))
-            .integral
-        guard visible.width >= 1, visible.height >= 1 else { return commands }
         let scale = Double(picture.width) / Double(texture.width)
         let filter: MPSImageScale = scale < 1 ? shrinking : enlarging
-        filter.clipRect = MTLRegionMake2D(
-            Int(visible.minX),
-            Int(visible.minY),
-            min(Int(visible.width), target.width - Int(visible.minX)),
-            min(Int(visible.height), target.height - Int(visible.minY))
-        )
-        filter.edgeMode = .clamp
+        // The filter covers the whole target and leaves everything beside the picture empty. With a clip
+        // rectangle, it would measure the translation from that rectangle's corner.
+        filter.edgeMode = .zero
         var transform = MPSScaleTransform(
             scaleX: scale,
             scaleY: scale,

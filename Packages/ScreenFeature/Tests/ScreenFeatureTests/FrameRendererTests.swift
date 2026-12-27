@@ -9,20 +9,24 @@ struct FrameRendererTests {
     /// Some widths need padding at the end of each row, which Metal and the surface have to agree on.
     @Test(arguments: [1366, 1280, 333])
     func drawsThePictureInPlace(width: Int) throws {
-        let framebuffer = try VNCFramebuffer(size: ScreenSize(width: width, height: 100))
-        let half = ScreenRect(origin: ScreenPoint(x: 0, y: 0), size: ScreenSize(width: width, height: 50))
-        let rest = ScreenRect(origin: ScreenPoint(x: 0, y: 50), size: ScreenSize(width: width, height: 50))
+        let height = width * 3 / 5
+        let framebuffer = try VNCFramebuffer(size: ScreenSize(width: width, height: height))
+        // One stripe in the middle, so that a picture drawn in the wrong place misses it.
+        let stripe = ScreenRect(
+            origin: ScreenPoint(x: 0, y: height * 2 / 5),
+            size: ScreenSize(width: width, height: height / 5)
+        )
         try framebuffer.draw { (canvas) throws(RFBError) in
-            try canvas.fill(half, with: .red)
-            try canvas.fill(rest, with: .blue)
+            try canvas.fill(ScreenRect(origin: ScreenPoint(x: 0, y: 0), size: framebuffer.size), with: .blue)
+            try canvas.fill(stripe, with: .red)
         }
 
+        // The picture covers the rows from 20 to 80, and the stripe those from 44 to 56.
         let pixels = try render(framebuffer.frame, picture: CGRect(x: 0, y: 20, width: 100, height: 60))
-        #expect(pixels[10 * 100 + 50] == 0xFF00_0000)
-        #expect(pixels[30 * 100 + 2] == .red)
-        #expect(pixels[30 * 100 + 97] == .red)
-        #expect(pixels[70 * 100 + 97] == .blue)
-        #expect(pixels[90 * 100 + 50] == 0xFF00_0000)
+        for x in [2, 50, 97] {
+            let column = [16, 25, 40, 47, 53, 60, 75, 84].map { closestColor(to: pixels[$0 * 100 + x]) }
+            #expect(column == [.black, .blue, .blue, .red, .red, .blue, .blue, .black])
+        }
     }
 
     @Test func drawsOnlyThePartInViewWhenZoomed() throws {
@@ -38,6 +42,15 @@ struct FrameRendererTests {
         #expect(pixels[70 * 100 + 70] == .red)
         #expect(pixels[30 * 100 + 30] != .red)
         #expect(pixels[70 * 100 + 30] != .red)
+    }
+
+    /// The scaling filter is off by a few levels, mostly near edges.
+    private func closestColor(to pixel: UInt32) -> UInt32? {
+        [UInt32.black, .red, .blue].first { color in
+            [0, 8, 16].allSatisfy { shift in
+                abs(Int(pixel >> shift & 0xFF) - Int(color >> shift & 0xFF)) <= 8
+            }
+        }
     }
 
     /// Draws into a target of 100 by 100 pixels.
@@ -66,4 +79,8 @@ struct FrameRendererTests {
         )
         return pixels
     }
+}
+
+extension UInt32 {
+    fileprivate static let black: UInt32 = 0xFF00_0000
 }
