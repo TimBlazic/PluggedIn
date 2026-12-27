@@ -24,9 +24,14 @@
     }
 
     public actor InMemoryTrustStore: HostTrustStore {
-        private var pins: [Host.ID: Set<HostKeyFingerprint>] = [:]
+        private var pins: [Host.ID: Set<HostKeyFingerprint>]
 
-        public init() {}
+        /// - Parameter paired: Computers that are already paired, with the key ``FakeHostConnector`` presents.
+        public init(paired: [Host] = []) {
+            pins = Dictionary(
+                uniqueKeysWithValues: paired.map { ($0.id, [FakeHostConnector.key(of: $0).fingerprint]) }
+            )
+        }
 
         public func verify(_ key: HostKey, for host: Host.ID) throws {
             guard let pinned = pins[host] else {

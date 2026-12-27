@@ -30,7 +30,7 @@ struct FileHostRepositoryTests {
         let repository = FileHostRepository(fileURL: fileURL)
         for host in Host.samples { try await repository.save(host) }
         try await repository.delete(Host.samples[1].id)
-        #expect(try await repository.hosts() == [Host.samples[0], Host.samples[2]])
+        #expect(try await repository.hosts() == Host.samples.filter { $0 != Host.samples[1] })
     }
 
     @Test func doesNotOverwriteAFileItCannotRead() async throws {

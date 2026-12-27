@@ -7,11 +7,17 @@
         public typealias CommandHandler = @Sendable (Host, RemoteCommand) throws -> CommandResult
 
         private let handler: CommandHandler
+        private let offline: Set<Host.ID>
+        private let trust: (any HostTrustStore)?
         private let sessions = Mutex<[FakeHostSession]>([])
 
         public init(
+            offline: Set<Host.ID> = [],
+            trust: (any HostTrustStore)? = nil,
             handler: @escaping CommandHandler = { _, _ in CommandResult(exitStatus: 0) }
         ) {
+            self.offline = offline
+            self.trust = trust
             self.handler = handler
         }
 
@@ -24,8 +30,13 @@
             return session
         }
 
-        public func hostKey(of host: Host) async throws -> HostKey {
+        /// The key this fake presents for a computer.
+        public static func key(of host: Host) -> HostKey {
             HostKey(wireFormat: Data(host.id.uuidString.utf8))
+        }
+
+        public func hostKey(of host: Host) async throws -> HostKey {
+            Self.key(of: host)
         }
 
         public func pair(
@@ -37,9 +48,12 @@
             guard fingerprints.contains(presented) else {
                 throw HostTrustError.unknownHost(presented: presented)
             }
+            try await trust?.pin(fingerprints, for: host.id)
         }
 
-        public func reachability(of host: Host) async -> HostReachability { .online }
+        public func reachability(of host: Host) async -> HostReachability {
+            offline.contains(host.id) ? .offline : .online
+        }
     }
 
     public final class FakeHostSession: HostSession {
