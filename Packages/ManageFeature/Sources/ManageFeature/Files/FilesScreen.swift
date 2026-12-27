@@ -104,6 +104,7 @@ struct FilesScreen: View {
                 } label: {
                     FileRow(file: file)
                 }
+                .foregroundStyle(.primary)
                 .disabled(file.kind == .other)
                 .swipeActions {
                     Button("Delete", role: .destructive) { deleted = file }
@@ -172,7 +173,7 @@ private struct FileRow: View {
                     }
                 }
             } icon: {
-                Image(systemName: symbol).accessibilityLabel(kind)
+                Image(systemName: symbol).foregroundStyle(.tint).accessibilityLabel(kind)
             }
             Spacer()
             if file.kind == .file, let size = file.size {
