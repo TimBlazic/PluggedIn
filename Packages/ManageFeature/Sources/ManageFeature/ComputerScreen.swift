@@ -19,8 +19,10 @@ public struct ComputerScreen: View {
     @State private var isShowingPower = false
     @State private var command = ""
     @State private var page: Page?
+    private let host: Host
     private let runner: HostRunner
     private let commands: SavedCommandStore
+    private let choosePicture: (() -> Void)?
     private let openScreen: (() -> Void)?
     private let openTerminal: () -> Void
 
@@ -28,6 +30,7 @@ public struct ComputerScreen: View {
     ///   - wakeHelper: The computer `host.wake.helper` refers to. Without it, waking is explained but off.
     ///   - reachability: Tells when a computer that was sent a wake signal answers.
     ///   - commands: Where the owner's scripts are kept.
+    ///   - choosePicture: Called when the owner taps the picture.
     ///   - openScreen: `nil` when screen sharing isn't set up.
     public init(
         host: Host,
@@ -35,12 +38,15 @@ public struct ComputerScreen: View {
         wakeHelper: Host? = nil,
         reachability: any HostReachabilityChecking = TCPReachabilityChecker(),
         commands: SavedCommandStore = .shared,
+        choosePicture: (() -> Void)? = nil,
         openScreen: (() -> Void)? = nil,
         openTerminal: @escaping () -> Void
     ) {
         let runner = HostRunner(host: host, connector: connector)
+        self.host = host
         self.runner = runner
         self.commands = commands
+        self.choosePicture = choosePicture
         self.openScreen = openScreen
         self.openTerminal = openTerminal
         _health = State(initialValue: HealthModel(runner: runner))
@@ -59,9 +65,7 @@ public struct ComputerScreen: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                MachinePicture(host.shownMachine, isAsleep: health.problem != nil)
-                    .frame(width: 244)
-                    .frame(maxWidth: .infinity)
+                picture.frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(host.name)
                         .textRole(.computerName)
@@ -99,7 +103,17 @@ public struct ComputerScreen: View {
         .onChange(of: wake.state) { if wake.state == .awake { attempt += 1 } }
     }
 
-    private var host: Host { runner.host }
+    @ViewBuilder
+    private var picture: some View {
+        let picture = MachinePicture(host.shownMachine, isAsleep: health.problem != nil).frame(width: 244)
+        if let choosePicture {
+            Button(action: choosePicture) { picture.contentShape(.rect) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Change picture")
+        } else {
+            picture
+        }
+    }
 
     private var status: StatusLine {
         if let problem = health.problem { return StatusLine(.off, problem.title) }

@@ -23,8 +23,12 @@ public struct MachinePicture: View {
 /// The card behind a computer. In dark mode a soft light keeps dark machines visible.
 public struct CardBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    private let isLightCentered: Bool
 
-    public init() {}
+    /// - Parameter isLightCentered: Puts the light in the middle, for a card with the picture above its name.
+    public init(isLightCentered: Bool = false) {
+        self.isLightCentered = isLightCentered
+    }
 
     public var body: some View {
         if colorScheme == .dark {
@@ -32,7 +36,7 @@ public struct CardBackground: View {
                 let bounds = CGRect(origin: .zero, size: size)
                 context.fill(Path(bounds), with: .color(Color(hex: 0x232428)))
                 context.clip(to: Path(bounds))
-                context.translateBy(x: 66, y: size.height / 2)
+                context.translateBy(x: isLightCentered ? size.width / 2 : 66, y: size.height / 2)
                 context.scaleBy(x: 130.0 / 110, y: 1)
                 context.fill(
                     Path(ellipseIn: CGRect(x: -110, y: -110, width: 220, height: 220)),

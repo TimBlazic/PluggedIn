@@ -24,15 +24,20 @@ final class AppModel {
         await dependencies.sessions.disconnect(host.id)
         try await dependencies.pairing.pair(host, expecting: fingerprints, password: password)
         var host = host
-        if host.machine == nil {
-            host.machine = try? await dependencies.status.machineKind(of: host)
-        }
+        if let machine = try? await dependencies.status.machineKind(of: host) { host.machine = machine }
         do {
             try await save(host)
         } catch {
             try? await dependencies.trust.removePins(for: host.id)
             throw error
         }
+    }
+
+    /// - Parameter machine: `nil` goes back to the picture setup found.
+    func choosePicture(_ machine: MachineKind?, for id: Host.ID) async throws {
+        guard var host = hosts.first(where: { $0.id == id }) else { return }
+        host.chosenMachine = machine
+        try await save(host)
     }
 
     func isPaired(_ host: Host) async -> Bool {

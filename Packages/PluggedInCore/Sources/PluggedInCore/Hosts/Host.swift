@@ -13,8 +13,10 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
     public var port: NetworkPort
     public var username: String
     public var platform: HostPlatform
-    /// `nil` until setup found it out or the owner chose it. Use ``shownMachine`` to show one.
+    /// What setup found out, or `nil` if the computer didn't say. Use ``shownMachine`` to show one.
     public var machine: MachineKind?
+    /// The picture the owner chose instead.
+    public var chosenMachine: MachineKind?
     /// `nil` when the owner did not set up screen sharing on this computer.
     public var screen: ScreenMethod?
     /// `nil` when the computer can't be woken over the network.
@@ -28,6 +30,7 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         username: String,
         platform: HostPlatform,
         machine: MachineKind? = nil,
+        chosenMachine: MachineKind? = nil,
         screen: ScreenMethod? = nil,
         wake: WakeSettings? = nil
     ) {
@@ -38,6 +41,7 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         self.username = username
         self.platform = platform
         self.machine = machine
+        self.chosenMachine = chosenMachine
         self.screen = screen
         self.wake = wake
     }

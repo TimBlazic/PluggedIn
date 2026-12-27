@@ -11,6 +11,7 @@ struct HostDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPairing = false
     @State private var isEditing = false
+    @State private var isChoosingPicture = false
     @State private var isConfirmingDelete = false
     @State private var hasDeletingFailed = false
     /// Starts the page again after pairing, because it stops trying when a computer isn't trusted.
@@ -23,10 +24,11 @@ struct HostDetailView: View {
             wakeHelper: model.wakeHelper(for: host),
             reachability: model.dependencies.reachability,
             commands: model.dependencies.savedCommands,
+            choosePicture: { isChoosingPicture = true },
             openScreen: host.screen == nil ? nil : { open(.screen(host.id)) },
             openTerminal: { open(.terminal(host.id)) }
         )
-        .id(Version(host: host, pairings: pairings))
+        .id(Version(host, pairings: pairings))
         .toolbar {
             Menu("More", systemImage: "ellipsis") {
                 Button("Edit", systemImage: "pencil") { isEditing = true }
@@ -38,6 +40,9 @@ struct HostDetailView: View {
         }
         .sheet(isPresented: $isEditing) {
             HostEditorView(host: host)
+        }
+        .sheet(isPresented: $isChoosingPicture) {
+            PicturePicker(hostID: host.id)
         }
         .sheet(isPresented: $isPairing, onDismiss: { pairings += 1 }) {
             PairingView(app: model, host: host)
@@ -61,8 +66,16 @@ struct HostDetailView: View {
     }
 
     private struct Version: Hashable {
-        let host: Host
-        let pairings: Int
+        private let host: Host
+        private let pairings: Int
+
+        /// Another picture is no reason to connect again.
+        init(_ host: Host, pairings: Int) {
+            var host = host
+            host.chosenMachine = nil
+            self.host = host
+            self.pairings = pairings
+        }
     }
 }
 
