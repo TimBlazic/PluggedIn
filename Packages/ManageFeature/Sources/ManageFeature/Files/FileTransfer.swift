@@ -1,7 +1,7 @@
 import Foundation
 import PluggedInCore
 
-/// A file that was downloaded for sharing. Call ``discard()`` when the owner is done with it.
+/// A file that was downloaded for sharing or showing. Call ``discard()`` when the owner is done with it.
 struct DownloadedFile: Identifiable, Sendable {
     let url: URL
     fileprivate let folder: TemporaryFolder

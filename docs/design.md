@@ -158,3 +158,7 @@ These follow the rest of the design and can still change:
 Not drawn or built yet: browsing inside a folder. Drawn but not built yet: switching displays, which the screen engines can't do.
 
 A computer's kind is read from the computer while pairing, and the owner can change it.
+
+## System controls
+
+The app's tint is `ink`, which is white in dark mode, and iOS writes white text on some tinted controls. Use `.small(.main)` instead of `.borderedProminent`, `.tint(.statusOn)` on switches, and `.tint(.red)` or `.tint(.gray)` on swipe buttons.

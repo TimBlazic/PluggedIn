@@ -33,6 +33,32 @@ extension ButtonStyle where Self == WideButtonStyle {
     public static func wide(_ kind: WideButtonStyle.Kind) -> Self { WideButtonStyle(kind) }
 }
 
+/// A capsule as wide as its text. The system's prominent style writes white text on the ink tint, which is
+/// white in dark mode.
+public struct SmallButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    private let kind: WideButtonStyle.Kind
+
+    init(_ kind: WideButtonStyle.Kind) {
+        self.kind = kind
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(kind == .main ? .onInk : .ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(kind == .main ? .ink : .quietFill, in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : isEnabled ? 1 : 0.35)
+            .contentShape(.capsule)
+    }
+}
+
+extension ButtonStyle where Self == SmallButtonStyle {
+    public static func small(_ kind: WideButtonStyle.Kind) -> Self { SmallButtonStyle(kind) }
+}
+
 /// A symbol in a circle.
 public struct RoundButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled

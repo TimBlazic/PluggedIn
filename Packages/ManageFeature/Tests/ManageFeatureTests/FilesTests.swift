@@ -77,6 +77,36 @@ struct FileNamesTests {
 }
 
 struct FilePreviewTests {
+    @Test func copiesADocumentAndRemovesItAgain() async throws {
+        let files = InMemoryFileSystem(files: ["a.PDF": "%PDF-1.4"])
+        let path = try #require(RemotePath("/Users/demo/a.PDF"))
+        let parent = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: parent) }
+
+        let file = RemoteFile(path: path, kind: .file, size: 8)
+        guard case .document(let copy) = try await FilePreview.load(file, from: files, into: parent) else {
+            Issue.record("Expected a document")
+            return
+        }
+        #expect(try Data(contentsOf: copy.url) == Data("%PDF-1.4".utf8))
+        #expect(copy.url.lastPathComponent == "a.PDF")
+        copy.discard()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
+
+        let large = RemoteFile(path: path, kind: .file, size: 1 << 40)
+        await #expect(throws: ManageError.self) {
+            try await FilePreview.load(large, from: files, into: parent)
+        }
+    }
+
+    @Test(arguments: [
+        ("a.pdf", true), ("a.docx", true), ("a.xlsx", true), ("a.pages", true), ("a.mov", true),
+        ("a.mp3", true), ("a.html", false), ("a.svg", false), ("a.zip", false), ("a", false),
+    ])
+    func leavesOnlyCommonDocumentsToTheSystem(_ name: String, _ isDocument: Bool) {
+        #expect(FilePreview.isDocument(name) == isDocument)
+    }
+
     private func preview(_ bytes: Data) throws -> (String, Bool) {
         guard case .text(let text, let isCut) = try FilePreview.text(from: bytes) else { return ("", false) }
         return (text, isCut)
@@ -101,9 +131,9 @@ struct FilePreviewTests {
     @Test func refusesABrokenPictureAndALargeOne() async throws {
         let files = InMemoryFileSystem(files: ["a.png": "not a picture"])
         let path = try #require(RemotePath("/Users/demo/a.png"))
-        await #expect(throws: ManageError.self) { try await FilePreview.load(path, size: 13, from: files) }
-        await #expect(throws: ManageError.self) {
-            try await FilePreview.load(path, size: 1 << 40, from: files)
+        for size in [Int64(13), 1 << 40] {
+            let file = RemoteFile(path: path, kind: .file, size: size)
+            await #expect(throws: ManageError.self) { try await FilePreview.load(file, from: files) }
         }
     }
 }

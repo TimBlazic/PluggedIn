@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SecureStore
 import SwiftUI
@@ -15,7 +16,7 @@ struct LockView: View {
                 Text(message(for: failure))
                     .multilineTextAlignment(.center)
                 Button("Unlock") { Task { await lock.unlock() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.small(.main))
             }
         }
         .padding()

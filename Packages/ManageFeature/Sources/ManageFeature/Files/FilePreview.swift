@@ -3,40 +3,63 @@ import ImageIO
 import PluggedInCore
 import UniformTypeIdentifiers
 
-/// The part of a file the app shows without saving it on the phone.
+/// What the app shows when a file is opened.
 enum FilePreview: Sendable {
     case text(String, isCut: Bool)
     case image(CGImage)
+    /// Shown by iOS, which needs a copy on the phone for that.
+    case document(DownloadedFile)
 
     static let maximumTextBytes = 64 * 1024
     static let maximumImageBytes = 10 * 1024 * 1024
+    static let maximumDocumentBytes = 100 * 1024 * 1024
     private static let maximumPixels = 60_000_000
     private static let shownPixels = 2048
     /// Common formats only. Others would open rarely used decoders to files from a computer.
     private static let imageTypes: Set<UTType> = [.jpeg, .png, .heic, .gif, .webP, .tiff, .bmp]
 
-    static func load(_ file: RemotePath, size: Int64?, from files: any RemoteFileSystem) async throws
-        -> FilePreview
-    {
-        if looksLikeImage(file.name) {
-            guard (size ?? 0) <= maximumImageBytes else { throw tooLarge }
-            let data = try await files.read(file, maximumBytes: maximumImageBytes + 1)
+    private static let documentTypes = Set(
+        [
+            "pdf", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key",
+            "mp3", "m4a", "wav", "aiff", "mp4", "m4v", "mov",
+        ].compactMap { UTType(filenameExtension: $0) }
+    )
+
+    static func load(
+        _ file: RemoteFile,
+        from files: any RemoteFileSystem,
+        into parent: URL = TemporaryFolder.parent,
+        progress: @escaping TransferProgress = { _, _ in }
+    ) async throws -> FilePreview {
+        if isDocument(file.path.name) {
+            guard (file.size ?? 0) <= maximumDocumentBytes else { throw tooLarge }
+            return .document(
+                try await FileTransfer.download(file, from: files, into: parent, progress: progress)
+            )
+        }
+        if type(of: file.path.name).map(imageTypes.contains) ?? false {
+            guard (file.size ?? 0) <= maximumImageBytes else { throw tooLarge }
+            let data = try await files.read(file.path, maximumBytes: maximumImageBytes + 1)
             guard data.count <= maximumImageBytes else { throw tooLarge }
             return .image(try await decodeImage(data))
         }
-        let data = try await files.read(file, maximumBytes: maximumTextBytes + 1)
+        let data = try await files.read(file.path, maximumBytes: maximumTextBytes + 1)
         return try text(from: data)
     }
 
     private static let tooLarge = ManageError.failed(
-        "This picture is too large to preview. You can download it."
+        "This file is too large to preview. You can download it."
     )
     private static let unreadable = ManageError.failed(
         "There is no preview for this file. You can download it."
     )
 
-    private static func looksLikeImage(_ name: String) -> Bool {
-        UTType(filenameExtension: (name as NSString).pathExtension).map(imageTypes.contains) ?? false
+    static func isDocument(_ name: String) -> Bool {
+        type(of: name).map(documentTypes.contains) ?? false
+    }
+
+    private static func type(of name: String) -> UTType? {
+        UTType(filenameExtension: (name as NSString).pathExtension)
     }
 
     static func text(from data: Data) throws(ManageError) -> FilePreview {
