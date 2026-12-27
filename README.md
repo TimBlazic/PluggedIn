@@ -131,7 +131,6 @@ The app recognizes most computers by itself, and you can choose another picture 
 | --- | :---: | :---: | :---: | :---: |
 | Terminal, files, health, processes, power | ✓ | ✓ | ✓ | ✓ |
 | Live screen | ✓ Screen Sharing | ✓ Remote Desktop | ✓ TightVNC | ✓ GNOME, others by hand |
-| Used on a real computer | ✓ | Not yet | Not yet | Not yet |
 
 The app needs an iPhone with iOS 26. The setup script for Linux needs a system with systemd.
 
