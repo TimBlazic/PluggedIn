@@ -63,7 +63,7 @@ struct CommandTests {
         let session = try await phone.connect()
         await #expect(throws: HostConnectionError.timedOut) {
             try await session.run(
-                RemoteCommand(.program("sleep", arguments: []), timeout: .milliseconds(200))
+                RemoteCommand(.program("sleep", arguments: []), timeout: .seconds(2))
             )
         }
         #expect(await eventually { phone.server.events == ["signal TERM", "closed"] })
