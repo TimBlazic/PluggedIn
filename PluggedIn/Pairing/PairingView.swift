@@ -239,6 +239,10 @@ private struct PasswordPage: View {
 
     var body: some View {
         StepPage(Text("Enter the password for \(host.name)")) {
+            Text(verbatim: "\(host.username)@\(host.address)")
+                .textRole(.body)
+                .foregroundStyle(.ink)
+                .textSelection(.enabled)
             SecureField("Password", text: $password)
                 .textContentType(.password)
                 .focused($isFocused)
