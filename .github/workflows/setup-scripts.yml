@@ -1,0 +1,100 @@
+name: Setup scripts
+
+on:
+  pull_request:
+    paths:
+      - setup/**
+      - docs/pairing-code.md
+      - Packages/PluggedInCore/Sources/PluggedInCore/Trust/PairingCode.swift
+      - .github/workflows/setup-scripts.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu, image: "ubuntu:24.04" }
+          - { name: debian, image: "debian:12" }
+          - { name: fedora, image: "fedora:43" }
+          - { name: opensuse, image: "opensuse/tumbleweed" }
+          - { name: arch, image: "archlinux:latest" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the shell scripts
+        run: shellcheck setup/setup.sh setup/tests/*.sh
+      - name: Run setup and undo
+        run: bash setup/tests/linux.sh ${{ matrix.image }} ${{ matrix.name }}.txt
+      - name: Scan the code
+        run: |
+          pip install --quiet numpy==2.5.3 zxing-cpp==3.2.2
+          python3 setup/tests/read_code.py ${{ matrix.name }}.txt \
+            os=linux user=ana addr=test.example.ts.net | tee ${{ matrix.name }}.code
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: code-${{ matrix.name }}
+          path: "*.code"
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run setup and undo
+        shell: powershell
+        run: setup\tests\windows.ps1 -OutputFolder .
+      - name: Scan the codes
+        shell: bash
+        run: |
+          pip install --quiet numpy==2.5.3 zxing-cpp==3.2.2
+          python setup/tests/read_code.py windows-vnc.txt os=windows user=ana screen=vnc:5900 | tee vnc.code
+          python setup/tests/read_code.py windows-rdp.txt os=windows user=ana screen=rdp:3389 | tee rdp.code
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: code-windows
+          path: "*.code"
+
+  macos:
+    needs: [linux, windows]
+    if: ${{ !cancelled() }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run setup and undo
+        run: bash setup/tests/macos.sh macos.txt
+      - name: Scan the code
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy==2.5.3 zxing-cpp==3.2.2
+          "$RUNNER_TEMP/venv/bin/python" setup/tests/read_code.py macos.txt \
+            os=macos user="$USER" | tee macos.code
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: codes
+          merge-multiple: true
+      - name: Read every code with the app's parser
+        run: |
+          core=Packages/PluggedInCore/Sources/PluggedInCore
+          swiftc -parse-as-library -o "$RUNNER_TEMP/parse-code" setup/tests/ParseCode.swift \
+            "$core"/Trust/{PairingCode,HostKey}.swift "$core"/Hosts/{Host,NetworkTypes}.swift
+          cat codes/*.code macos.code | "$RUNNER_TEMP/parse-code"
