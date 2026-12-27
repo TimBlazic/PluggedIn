@@ -5,7 +5,8 @@
 
 set -euo pipefail
 
-PATH="$PATH:/usr/sbin:/sbin"
+# The system's own programs come first, because some of them run with sudo.
+PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 unset CDPATH
 
 readonly RULES_FILE=/etc/ssh/sshd_config.d/10-pluggedin.conf
