@@ -1,6 +1,6 @@
 # Design
 
-Plain white or black pages, large type and a picture of each computer. Color appears only in status dots, in destructive text on the computers' own screens and on the screen in the logo.
+Plain white or black pages, large type and a picture of each computer. Color appears only in status dots, in destructive text, on the computers' own screens and on the screen in the logo.
 
 Sizes are in points on a 390 × 844 screen. On other sizes, keep the margins and let the content stretch. Vertical positions are measured from the top of the screen; use the safe area rather than fixed numbers.
 
