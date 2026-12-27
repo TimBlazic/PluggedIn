@@ -1,0 +1,82 @@
+{
+  "configurations": [
+    {
+      "id": "7D0B2C52-6E0F-4C57-9D0A-3C1E5A0F1B11",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:PluggedIn.xcodeproj",
+      "identifier": "504C47000000000000000011",
+      "name": "PluggedIn"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:PluggedIn.xcodeproj",
+        "identifier": "504C47000000000000000023",
+        "name": "PluggedInTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:PluggedIn.xcodeproj",
+        "identifier": "504C47000000000000000028",
+        "name": "PluggedInUITests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/ManageFeature",
+        "identifier": "ManageFeatureTests",
+        "name": "ManageFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/PluggedInCore",
+        "identifier": "PluggedInCoreTests",
+        "name": "PluggedInCoreTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/RDPEngine",
+        "identifier": "RDPEngineTests",
+        "name": "RDPEngineTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/ScreenFeature",
+        "identifier": "ScreenFeatureTests",
+        "name": "ScreenFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SecureStore",
+        "identifier": "SecureStoreTests",
+        "name": "SecureStoreTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SSHTransport",
+        "identifier": "SSHTransportTests",
+        "name": "SSHTransportTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/TerminalFeature",
+        "identifier": "TerminalFeatureTests",
+        "name": "TerminalFeatureTests"
+      }
+    }
+  ],
+  "version": 1
+}
