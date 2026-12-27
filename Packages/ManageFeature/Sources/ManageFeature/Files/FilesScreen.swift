@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -20,12 +21,22 @@ struct FilesScreen: View {
         content
             .navigationTitle(model.folder.map { DisplayText.line($0.name) } ?? "Files")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { menu }
+            .toolbar {
+                Button("Upload file", systemImage: "square.and.arrow.up") { isChoosingUpload = true }
+                    .disabled(model.folder == nil || model.transfer != nil)
+                menu
+            }
             .safeAreaInset(edge: .bottom) {
-                if let transfer = model.transfer {
-                    TransferBar(transfer: transfer, cancel: model.cancelTransfer)
+                VStack(spacing: 0) {
+                    if let transfer = model.transfer {
+                        TransferBar(transfer: transfer, cancel: model.cancelTransfer)
+                    }
+                    if model.folder != nil, model.problem == nil {
+                        SearchBar("Search this folder", text: $model.search)
+                    }
                 }
             }
+            .background(.page)
             .task { await model.start() }
             .onDisappear { model.close() }
             .sheet(item: $previewed, onDismiss: startWaitingDownload) { file in
@@ -70,8 +81,6 @@ struct FilesScreen: View {
                 name = ""
                 isNamingFolder = true
             }
-            Button("Upload File", systemImage: "square.and.arrow.up") { isChoosingUpload = true }
-                .disabled(model.transfer != nil)
             Button("Home Folder", systemImage: "house") { Task { await model.showHome() } }
             Toggle("Show Hidden Files", isOn: $model.showsHidden)
         }
@@ -95,8 +104,13 @@ struct FilesScreen: View {
                 Button {
                     Task { await model.show(parent) }
                 } label: {
-                    Label("Up to \(DisplayText.line(parent.name))", systemImage: "arrow.up")
+                    Text("Up to \(DisplayText.line(parent.name))")
+                        .textRole(.body)
+                        .foregroundStyle(.quietText)
+                        .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+                        .contentShape(.rect)
                 }
+                .quietListRow()
             }
             ForEach(model.visible) { file in
                 Button {
@@ -104,8 +118,8 @@ struct FilesScreen: View {
                 } label: {
                     FileRow(file: file)
                 }
-                .foregroundStyle(.primary)
                 .disabled(file.kind == .other)
+                .quietListRow()
                 .swipeActions {
                     Button("Delete", role: .destructive) { deleted = file }
                     Button("Rename") { rename(file) }
@@ -113,9 +127,15 @@ struct FilesScreen: View {
                 .contextMenu { actions(for: file) }
             }
             if model.visible.isEmpty {
-                Text("Nothing here").foregroundStyle(.secondary)
+                Text(model.search.isEmpty ? "Nothing here" : "Nothing found")
+                    .textRole(.body)
+                    .foregroundStyle(.quietText)
+                    .frame(minHeight: 66)
+                    .quietListRow()
             }
         }
+        .buttonStyle(.plain)
+        .quietList()
         .disabled(model.isLoading)
         .refreshable { await model.refresh() }
     }
@@ -162,41 +182,23 @@ private struct FileRow: View {
     let file: RemoteFile
 
     var body: some View {
-        HStack {
-            Label {
-                VStack(alignment: .leading) {
-                    Text(verbatim: DisplayText.line(file.path.name))
-                    if let modified = file.modified {
-                        Text(modified, format: .dateTime.day().month().year())
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(.tint).accessibilityLabel(kind)
-            }
-            Spacer()
-            if file.kind == .file, let size = file.size {
-                Text(size, format: .byteCount(style: .file))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 12) {
+            Text(verbatim: DisplayText.line(file.path.name))
+                .foregroundStyle(.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+            Text(value).foregroundStyle(.quietText).monospacedDigit().layoutPriority(1)
         }
+        .textRole(.body)
+        .frame(minHeight: 66)
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 
-    private var symbol: String {
+    private var value: String {
         switch file.kind {
-        case .file: "doc"
-        case .folder: "folder"
-        case .link: "arrowshape.turn.up.right"
-        case .other: "questionmark.square.dashed"
-        }
-    }
-
-    private var kind: LocalizedStringKey {
-        switch file.kind {
-        case .file: "File"
+        case .file: file.size?.formatted(.byteCount(style: .file)) ?? ""
         case .folder: "Folder"
         case .link: "Link"
         case .other: "Special file"
@@ -212,7 +214,8 @@ private struct TransferBar: View {
         HStack {
             VStack(alignment: .leading) {
                 Text("\(transfer.direction == .upload ? "Uploading" : "Downloading") \(transfer.name)")
-                    .font(.subheadline)
+                    .textRole(.status)
+                    .foregroundStyle(.ink)
                     .lineLimit(1)
                 if let fraction = transfer.fraction {
                     ProgressView(value: fraction)
@@ -220,9 +223,10 @@ private struct TransferBar: View {
                     ProgressView().progressViewStyle(.linear)
                 }
             }
-            Button("Cancel", action: cancel)
+            Button("Cancel", systemImage: "xmark", action: cancel).buttonStyle(.round(44))
         }
-        .padding()
-        .background(.bar)
+        .tint(.ink)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
     }
 }

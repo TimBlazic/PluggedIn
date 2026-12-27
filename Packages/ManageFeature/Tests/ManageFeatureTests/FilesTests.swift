@@ -179,6 +179,17 @@ struct FilesModelTests {
         FilesModel(runner: HostRunner(host: .mac, connector: FileConnector(files: files)))
     }
 
+    @Test func searchesOneFolderAtATime() async throws {
+        let model = model(InMemoryFileSystem(files: ["Budget.txt": "", ".budget": "", "notes.txt": ""]))
+        await model.start()
+        model.search = " budget "
+        #expect(model.visible.map(\.path.name) == ["Budget.txt"])
+        await model.refresh()
+        #expect(model.search == " budget ")
+        await model.show(try #require(model.parent))
+        #expect(model.search.isEmpty)
+    }
+
     @Test func browsesAndChanges() async throws {
         let model = model(InMemoryFileSystem(files: ["b.txt": "", ".hidden": "", "a.txt": ""]))
         await model.start()

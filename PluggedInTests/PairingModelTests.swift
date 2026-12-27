@@ -71,6 +71,13 @@ struct PairingModelTests {
         #expect(app.hosts == [host])
     }
 
+    @Test func aFingerprintIsGroupedWithoutLosingACharacter() throws {
+        let text = "SHA256:ryvb4aqbbsHireHWlPQfxxqDHQJo6YkVYhE9imKt0b8"
+        let grouped = try #require(HostKeyFingerprint(text)).grouped
+        #expect(grouped.hasPrefix("ryvb 4aqb bsHi\nreHW"))
+        #expect("SHA256:" + grouped.filter { !$0.isWhitespace } == text)
+    }
+
     @Test func aDifferentComputerIsNotAdded() async throws {
         let host = Host.samples[0]
         let expected = try #require(HostKeyFingerprint(fingerprint))

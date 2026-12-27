@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -56,21 +57,53 @@ private struct PairingStart: View {
     let isPairingAgain: Bool
 
     var body: some View {
-        List {
-            Section {
-                Text("1. Connect the computer and this iPhone to Tailscale.")
-                Text("2. Run the setup script on the computer.")
-                Text("3. Scan the code it shows.")
-            } header: {
-                Text(isPairingAgain ? "On the computer" : "Start on the computer you want to add")
+        StepPage(Text(isPairingAgain ? "Start on the computer" : "Start on the computer you want to add")) {
+            CodeDrawing().frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 16) {
+                step(1, "Connect the computer and this iPhone to Tailscale.")
+                step(2, "Run the setup script on the computer.")
+                step(3, "Scan the code it shows.")
             }
-            Section {
-                NavigationLink("Open the camera", value: PairingModel.Step.scan)
-                NavigationLink("Type an address instead", value: PairingModel.Step.type)
-            }
+        } actions: {
+            NavigationLink("Open the camera", value: PairingModel.Step.scan).buttonStyle(.wide(.main))
+            NavigationLink("Type an address instead", value: PairingModel.Step.type)
+                .buttonStyle(.wide(.second))
         }
-        .navigationTitle(isPairingAgain ? "Pair again" : "Add computer")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(number, format: .number).foregroundStyle(.quietText).monospacedDigit()
+            Text(text).foregroundStyle(.ink)
+        }
+        .textRole(.body)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A computer with the code on its screen.
+private struct CodeDrawing: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "qrcode")
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(.black)
+                .padding(10)
+                .frame(width: 96, height: 96)
+                .background(.white, in: .rect(cornerRadius: 10))
+                .frame(width: 216, height: 136)
+                .background(Color.black, in: .rect(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.gray.opacity(0.5), lineWidth: 2) }
+            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+                .fill(.gray.opacity(0.5))
+                .frame(width: 264, height: 10)
+        }
+        .padding(.vertical, 28)
+        .frame(maxWidth: .infinity)
+        .background(.quietFill, in: .rect(cornerRadius: 30))
+        .accessibilityHidden(true)
     }
 }
 
@@ -79,21 +112,59 @@ private struct ScanPage: View {
     @State private var isReady: Bool?
 
     var body: some View {
-        Group {
-            switch isReady {
-            case true: CodeScanner(found: model.scanned).ignoresSafeArea(edges: .bottom)
-            case false:
-                ContentUnavailableView(
-                    "The camera isn't available",
-                    systemImage: "camera",
-                    description: Text("Allow the camera in Settings, or go back and type an address.")
-                )
-            default: ProgressView()
+        StepPage(Text("Point your iPhone at the computer")) {
+            Group {
+                switch isReady {
+                case true: CodeScanner(found: model.scanned).overlay { CornerMarks().padding(56) }
+                case false:
+                    ContentUnavailableView(
+                        "The camera isn't available",
+                        systemImage: "camera",
+                        description: Text("Allow the camera in Settings, or type an address.")
+                    )
+                default: ProgressView()
+                }
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: 440)
+            .background(.quietFill)
+            .clipShape(.rect(cornerRadius: 38))
+        } actions: {
+            Button("Type an address instead") { model.path = [.type] }.buttonStyle(.wide(.second))
         }
-        .navigationTitle("Scan the code")
         .navigationBarTitleDisplayMode(.inline)
         .task { isReady = await CodeScanner.isReady() }
+    }
+}
+
+private struct CornerMarks: View {
+    var body: some View {
+        ZStack {
+            ForEach(0..<4) { corner in
+                CornerMark()
+                    .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(Double(corner) * 90))
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct CornerMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius: CGFloat = 18
+        let length: CGFloat = 40
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY + length))
+            path.addArc(
+                tangent1End: CGPoint(x: rect.minX, y: rect.minY),
+                tangent2End: CGPoint(x: rect.minX + length, y: rect.minY),
+                radius: radius
+            )
+            path.addLine(to: CGPoint(x: rect.minX + length, y: rect.minY))
+        }
     }
 }
 
@@ -107,18 +178,21 @@ private struct AddressPage: View {
 
     var body: some View {
         Form { HostFields(draft: $draft) }
+            .scrollContentBackground(.hidden)
+            .background(.page)
             .disabled(model.isWorking)
             .navigationTitle("Address")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    if model.isWorking {
-                        ProgressView()
-                    } else {
-                        Button("Next") { if let host = draft.host { model.check(host) } }
-                            .disabled(draft.host == nil)
-                    }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    if let host = draft.host { model.check(host) }
+                } label: {
+                    if model.isWorking { ProgressView() } else { Text("Next") }
                 }
+                .buttonStyle(.wide(.main))
+                .disabled(draft.host == nil || model.isWorking)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
     }
 }
@@ -129,27 +203,29 @@ private struct ComparePage: View {
     let fingerprint: HostKeyFingerprint
 
     var body: some View {
-        List {
-            Section {
-                Text(verbatim: fingerprint.description)
-                    .font(.title3.monospaced())
-                    .textSelection(.enabled)
-            } header: {
-                Text("\(host.name) shows this fingerprint")
-            } footer: {
-                Text("Run these commands on the computer and look for the same text. It must match exactly.")
-            }
-            Section {
-                Text(verbatim: host.platform.fingerprintCommand)
-                    .font(.footnote.monospaced())
-                    .textSelection(.enabled)
-            }
-            Section {
-                Button("Same on both") { model.confirm(fingerprint, of: host) }
-                Button("It's different", role: .destructive, action: model.reject)
-            }
+        StepPage(Text("Is this \(host.name)?")) {
+            Text(
+                "Run this on the computer. One of the lines must show exactly the same text, without the spaces."
+            )
+            .textRole(.body)
+            .foregroundStyle(.quietText)
+            Text(verbatim: host.platform.fingerprintCommand)
+                .font(.footnote.monospaced())
+                .foregroundStyle(.ink)
+                .textSelection(.enabled)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quietFill, in: .rect(cornerRadius: 20))
+            Text(verbatim: fingerprint.grouped)
+                .font(.system(size: 27, design: .monospaced))
+                .foregroundStyle(.ink)
+                .lineSpacing(6)
+                .minimumScaleFactor(0.5)
+                .accessibilityLabel(Text(verbatim: fingerprint.description))
+        } actions: {
+            Button("Same on both") { model.confirm(fingerprint, of: host) }.buttonStyle(.wide(.main))
+            Button("It's different", action: model.reject).buttonStyle(.wide(.second))
         }
-        .navigationTitle("Compare")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -162,27 +238,26 @@ private struct PasswordPage: View {
     let fingerprints: Set<HostKeyFingerprint>
 
     var body: some View {
-        Form {
-            Section {
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($isFocused)
-                    .submitLabel(.go)
-                    .onSubmit(pair)
-            } header: {
-                Text("Password of \(host.username) on \(host.name)")
-            } footer: {
-                Text("It's used once to add this iPhone's key and then forgotten.")
+        StepPage(Text("Enter the password for \(host.name)")) {
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+                .focused($isFocused)
+                .submitLabel(.go)
+                .onSubmit(pair)
+                .fieldBackground()
+            Text(
+                "The password you use to log in as \(host.username). It's used once, to add this iPhone's key, and then forgotten."
+            )
+            .textRole(.body)
+            .foregroundStyle(.quietText)
+        } actions: {
+            Button(action: pair) {
+                if model.isWorking { ProgressView().tint(.onInk) } else { Text("Pair") }
             }
-            Section {
-                Button(action: pair) {
-                    if model.isWorking { ProgressView() } else { Text("Pair") }
-                }
-                .disabled(password.isEmpty)
-            }
+            .buttonStyle(.wide(.main))
+            .disabled(password.isEmpty && !model.isWorking)
         }
         .disabled(model.isWorking)
-        .navigationTitle("Password")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(model.isWorking)
         .onAppear { isFocused = true }
@@ -196,18 +271,40 @@ private struct PasswordPage: View {
 }
 
 private struct DonePage: View {
+    @Environment(AppModel.self) private var app
     let host: Host
     let close: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label(host.name, systemImage: "checkmark.circle")
-        } description: {
-            Text("Ready to use")
-        } actions: {
-            Button("Done", action: close).buttonStyle(.borderedProminent)
+        VStack(spacing: 8) {
+            Spacer()
+            MachinePicture((app.hosts.first { $0.id == host.id } ?? host).shownMachine)
+                .frame(maxWidth: 330)
+            Text(host.name)
+                .textRole(.computerName)
+                .foregroundStyle(.ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text("Ready to use").textRole(.body).foregroundStyle(.quietText)
+            Spacer()
+            Button("Done", action: close).buttonStyle(.wide(.main))
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(.page)
         .navigationBarBackButtonHidden()
+    }
+}
+
+extension HostKeyFingerprint {
+    /// The part after "SHA256:" in groups of four, three on a line, which is easier to compare.
+    var grouped: String {
+        let text = Array(description.drop { $0 != ":" }.dropFirst())
+        let groups = stride(from: 0, to: text.count, by: 4).map { String(text[$0..<min($0 + 4, text.count)]) }
+        return stride(from: 0, to: groups.count, by: 3)
+            .map { groups[$0..<min($0 + 3, groups.count)].joined(separator: " ") }
+            .joined(separator: "\n")
     }
 }
 
@@ -231,6 +328,7 @@ extension HostPlatform {
 
 #if DEBUG
     #Preview {
-        PairingView(app: AppModel(dependencies: .demo()))
+        let app = AppModel(dependencies: .demo())
+        PairingView(app: app).environment(app)
     }
 #endif

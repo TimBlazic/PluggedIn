@@ -20,6 +20,7 @@ final class FilesModel {
     }
 
     var showsHidden = false
+    var search = ""
     var notice: Problem?
     /// Ready for the owner to share or save.
     var downloaded: DownloadedFile? {
@@ -46,7 +47,11 @@ final class FilesModel {
 
     /// Folders first, then by name.
     var visible: [RemoteFile] {
-        files.filter { showsHidden || !$0.path.name.hasPrefix(".") }.sorted { a, b in
+        let text = search.trimmingCharacters(in: .whitespaces)
+        return files.filter {
+            (showsHidden || !$0.path.name.hasPrefix("."))
+                && (text.isEmpty || $0.path.name.localizedStandardContains(text))
+        }.sorted { a, b in
             if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
             return a.path.name.localizedStandardCompare(b.path.name) == .orderedAscending
         }
@@ -85,6 +90,7 @@ final class FilesModel {
             guard id == loadID else { return }
             // The list came from the computer, so keep only what is really in this folder.
             files = contents.filter { $0.path.parent == path }
+            if folder != path { search = "" }
             folder = path
             problem = nil
         } catch {
