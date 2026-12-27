@@ -3,34 +3,64 @@ import PluggedInCore
 import SecureStore
 import SwiftUI
 
+/// The logo, with the way back in if the owner couldn't be confirmed.
 struct LockView: View {
     let lock: AppLock
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "powerplug")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            if let failure = lock.failure {
-                Text(message(for: failure))
-                    .multilineTextAlignment(.center)
-                Button("Unlock") { Task { await lock.unlock() } }
-                    .buttonStyle(.small(.main))
-            }
+        LogoPage(socket: SocketShape(turn: lock.state == .unlocked ? 1 : 0)) {
+            if let failure = lock.failure { LockMessage(failure: failure, lock: lock) }
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
-        .ignoresSafeArea()
+    }
+}
+
+struct LockMessage: View {
+    let failure: OwnerAuthenticationError
+    let lock: AppLock
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(message)
+                .multilineTextAlignment(.center)
+            Button("Unlock") { Task { await lock.unlock() } }
+                .buttonStyle(.small(.main))
+        }
+        .padding(.horizontal, 32)
     }
 
-    private func message(for failure: OwnerAuthenticationError) -> LocalizedStringKey {
+    private var message: LocalizedStringKey {
         switch failure {
         case .cancelled: "Plugged In is locked."
         case .failed: "That didn't work. Try again."
         case .unavailable: "Set a passcode in the Settings app to use Plugged In. It protects your computers."
         }
+    }
+}
+
+/// The logo slightly above the middle of the screen, with something below it.
+struct LogoPage<Content: View>: View {
+    let socket: SocketShape
+    @ViewBuilder let content: Content
+
+    static var diameter: CGFloat { 123 }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let height = proxy.size.height
+            socket
+                .fill(.ink, style: FillStyle(eoFill: true))
+                .frame(width: Self.diameter, height: Self.diameter)
+                .position(x: proxy.size.width / 2, y: height * 390 / 844)
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: "Plugged In"))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("logo")
+            content
+                .frame(maxWidth: .infinity)
+                .padding(.top, height * 499 / 844)
+        }
+        .background(.page)
+        .ignoresSafeArea()
     }
 }
 

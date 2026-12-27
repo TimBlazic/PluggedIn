@@ -18,10 +18,8 @@ struct PluggedInApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if lock.hasBeenUnlocked {
+            SplashView(lock: lock) {
                 HomeView(app: model).environment(model).environment(lock)
-            } else {
-                LockView(lock: lock)
             }
         }
         .onChange(of: scenePhase, initial: true) {
@@ -35,7 +33,10 @@ struct PluggedInApp: App {
     }
 
     private func updateCover() {
-        if lock.state != .unlocked {
+        if !lock.hasBeenUnlocked {
+            // There is nothing to hide yet, and the splash asks to unlock by itself.
+            privacyCover.hide()
+        } else if lock.state != .unlocked {
             privacyCover.show(blocksInput: true)
         } else if scenePhase != .active {
             privacyCover.show(blocksInput: false)

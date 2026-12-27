@@ -158,6 +158,46 @@ Show all kinds for every system, because a Mac can run Linux and a server can ru
 
 Each cell is a button with the kind's name, and VoiceOver reads which one is selected.
 
+## Icon and logo
+
+A round socket with two slots, turned 45 degrees, in black and white only.
+
+- **App icon:** `AppIcon`, with light, dark and tinted versions. iOS picks one to match the owner's Home Screen.
+- **Logo:** `Image("Logo")`, a vector for light and dark. Next to the name, the logo is 60 high, with 18 of space and "Plugged In" in 50 semibold, tracking -2.25. Scale them together.
+
+The shapes on a 1024 × 1024 grid, for drawing the logo in parts:
+
+| Part | Position and size | Corner radius | Fill |
+| --- | --- | --- | --- |
+| Disc | Center 512, 512, 600 × 600 | 300 | Ink |
+| Left slot | 398, 392, 76 × 240 | 38 | Page |
+| Right slot | 550, 392, 76 × 240 | 38 | Page |
+
+The slots are listed upright. Rotate both together by 45 degrees clockwise around 512, 512. The logo has no gradients, shadows or outlines. Always show the slots turned: upright, they look like a face.
+
+## Splash
+
+The socket appears, its slots turn like a lock, and you move through one of them into Home. It plays once when the app starts, not when it returns from the background.
+
+The launch screen iOS shows first is a plain Page color, so the splash begins without a jump. The 1024 grid is drawn 210 wide and centered, with the middle of the disc 390 from the top on an 844 high phone. "Plugged In" is centered below, 30 semibold, tracking -1.2, with its top 499 from the top.
+
+| Time | What moves | How |
+| --- | --- | --- |
+| 0 to 0.35 s | Disc with upright slots | Scales from 0 to 1, curve 0.2, 0.9, 0.2, 1 |
+| 0.35 to 0.7 s | Slots | Turn 45 degrees clockwise and go slightly past before they settle, curve 0.3, 1.4, 0.4, 1 |
+| 0.5 to 0.8 s | Name | Fades in and rises 8 |
+| 1.1 to 1.2 s | Name | Fades out |
+| 1.15 to 1.6 s | Logo | Scales from 1 to 76 around the middle of the upper left slot, at 458, 458 on the grid, curve 0.7, 0, 0.3, 1. The slot then fills the screen with Page |
+| 1.45 to 1.8 s | Home | Fades in and scales from 0.96 to 1, curve 0.2, 0.9, 0.2, 1 |
+
+- **Face ID:** the slots stay upright until the owner is confirmed, so the turn means "unlocked". The disc appears while Face ID runs, and the rest follows after it succeeds. If it fails, the slots stay upright, with the message and "Unlock" below the logo instead of the name.
+- **Nothing of Home shows before the app is unlocked.** The splash never delays or replaces the lock.
+- **Touch:** a tap skips to Home once the app is unlocked.
+- **Drawing:** scale the shapes themselves, not a picture of them, so the edges stay sharp.
+- **Reduce Motion:** the logo is shown with its slots turned, then fades into Home in 0.3 s.
+- **VoiceOver:** the logo is read as "Plugged In", and focus moves to Home when the animation ends.
+- **Start:** the animation waits until the app has finished loading, for at most half a second, so its beginning is never skipped.
+
 ## Symbols
 
 | Action | SF Symbol |
