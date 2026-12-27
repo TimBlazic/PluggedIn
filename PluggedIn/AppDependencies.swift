@@ -10,6 +10,7 @@ struct AppDependencies {
     var hosts: any HostRepository
     var trust: any HostTrustStore
     var credentials: any CredentialStore
+    var owner: any OwnerAuthenticating
     var pairing: any HostPairing
     var sessions: SessionPool
     var screenEngines: [any ScreenEngineProviding]
@@ -23,12 +24,14 @@ struct AppDependencies {
 
     private static func live() -> AppDependencies {
         let trust = KeychainTrustStore()
-        let credentials = SecureEnclaveCredentialStore()
+        let owner = DeviceOwnerAuthenticator()
+        let credentials = SecureEnclaveCredentialStore(owner: owner)
         let connector = SSHConnector(trust: trust, credentials: credentials)
         return AppDependencies(
             hosts: FileHostRepository(fileURL: .applicationSupportDirectory.appending(path: "hosts.json")),
             trust: trust,
             credentials: credentials,
+            owner: owner,
             pairing: connector,
             sessions: SessionPool(connector: connector),
             screenEngines: [VNCEngineProvider(), RDPEngineProvider()]
@@ -43,6 +46,7 @@ struct AppDependencies {
                 hosts: InMemoryHostRepository(hosts),
                 trust: InMemoryTrustStore(),
                 credentials: InMemoryCredentialStore(),
+                owner: FakeOwnerAuthenticator(),
                 pairing: connector,
                 sessions: SessionPool(connector: connector),
                 screenEngines: [FakeScreenEngineProvider()]
