@@ -72,6 +72,29 @@ struct PointerInputTests {
         #expect(sent.inputs.contains(.pointer(ScreenPoint(x: 799, y: 0), buttons: .primary)))
     }
 
+    @Test func theSpaceBelowThePictureIsATrackpad() {
+        pointer.viewport.alignsToTop = true
+        pointer.viewport.viewSize = CGSize(width: 400, height: 700)
+        #expect(pointer.viewport.picture == CGRect(x: 0, y: 0, width: 400, height: 400))
+        pointer.fingerLanded(at: CGPoint(x: 100, y: 405))
+        #expect(pointer.mode == .touch)
+        #expect(!pointer.hasUsedTrackpad)
+        pointer.fingerLanded(at: CGPoint(x: 100, y: 600))
+        #expect(pointer.mode == .trackpad)
+        #expect(pointer.hasUsedTrackpad)
+        pointer.fingerLanded(at: CGPoint(x: 100, y: 100))
+        #expect(pointer.mode == .touch)
+        pointer.isTrackpadOnly = true
+        pointer.fingerLanded(at: CGPoint(x: 100, y: 100))
+        #expect(pointer.mode == .trackpad)
+    }
+
+    @Test func aSecondFingerDoesNotChangeADrag() {
+        pointer.dragBegan(at: CGPoint(x: 10, y: 10))
+        pointer.fingerLanded(at: CGPoint(x: 10, y: 900))
+        #expect(pointer.mode == .touch)
+    }
+
     @Test func trackpadDragsAfterHolding() {
         pointer.mode = .trackpad
         pointer.holdBegan()

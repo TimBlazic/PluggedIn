@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -14,40 +15,37 @@ struct CredentialForm: View {
     }
 
     var body: some View {
-        Form {
-            Section {
+        StepPage(Text("Log in to the screen")) {
+            VStack(spacing: 10) {
                 if draft.asksForUsername {
                     TextField("User name", text: $draft.username)
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .fieldBackground()
                 }
                 SecureField("Password", text: $draft.password)
                     .textContentType(.password)
                     .onSubmit(connect)
+                    .fieldBackground()
                 if draft.asksForDomain {
                     TextField("Domain (optional)", text: $draft.domain)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                }
-            } header: {
-                Text("Screen sharing login")
-            } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if wasRejected {
-                        Label("The computer didn't accept this login.", systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
-                    }
-                    Text(draft.hint)
+                        .fieldBackground()
                 }
             }
-            Section {
-                Toggle("Save on this phone", isOn: $draft.isSaved)
+            if wasRejected {
+                Text("The computer didn't accept this login.")
+                    .textRole(.body)
+                    .foregroundStyle(.destructive)
             }
-            Section {
-                Button("Connect", action: connect)
-                    .disabled(!draft.isComplete)
-            }
+            Text(draft.hint).textRole(.body).foregroundStyle(.quietText)
+            Toggle("Save on this iPhone", isOn: $draft.isSaved).textRole(.body).foregroundStyle(.ink)
+        } actions: {
+            Button("Connect", action: connect)
+                .buttonStyle(.wide(.main))
+                .disabled(!draft.isComplete)
         }
     }
 

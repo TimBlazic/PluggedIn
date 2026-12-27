@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 import UIKit
@@ -25,6 +26,8 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     private var pointer: PointerInput { controls.pointer }
     private var keyboard: KeyboardInput { controls.keyboard }
 
+    /// Covers the empty space below the picture, which the picture's own layer can only leave black.
+    private let trackpad = UIView()
     private let marker = UIImageView(image: UIImage(systemName: "cursorarrow"))
     private let drag = UIPanGestureRecognizer()
     private let twoFingerPan = UIPanGestureRecognizer()
@@ -49,6 +52,10 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         super.init(frame: .zero)
         controls.onNewContent = { [weak self] in self?.setNeedsRedraw() }
 
+        trackpad.backgroundColor = UIColor(Color.page)
+        trackpad.isUserInteractionEnabled = false
+        addSubview(trackpad)
+
         marker.tintColor = .white
         marker.layer.shadowColor = UIColor.black.cgColor
         marker.layer.shadowOpacity = 1
@@ -69,11 +76,20 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         picture = pointer.viewport.picture
         marker.isHidden = pointer.mode == .touch
         marker.layer.position = pointer.marker
+        trackpad.isHidden = !pointer.viewport.alignsToTop
+        trackpad.frame = CGRect(
+            x: 0,
+            y: picture.maxY,
+            width: bounds.width,
+            height: max(bounds.height - picture.maxY, 0)
+        )
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         if pointer.viewport.viewSize != bounds.size { pointer.viewport.viewSize = bounds.size }
+        let isUpright = traitCollection.verticalSizeClass != .compact
+        if pointer.viewport.alignsToTop != isUpright { pointer.viewport.alignsToTop = isUpright }
     }
 
     override func didMoveToWindow() {
@@ -238,7 +254,10 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if gesture === drag, drag.numberOfTouches == 0 { dragStart = touch.location(in: self) }
+        if gesture === drag, drag.numberOfTouches == 0 {
+            dragStart = touch.location(in: self)
+            pointer.fingerLanded(at: dragStart)
+        }
         return true
     }
 

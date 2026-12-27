@@ -1,14 +1,47 @@
 import PluggedInCore
 import SwiftUI
 
-/// A terminal with a shell on one computer.
+/// Runs commands on one computer, as separate bubbles or in a full terminal.
 public struct TerminalScreen: View {
+    @State private var transcript: CommandTranscript
+    @State private var showsFullTerminal = false
+    private let host: Host
+    private let connector: any HostConnecting
+
+    public init(host: Host, connector: any HostConnecting) {
+        self.host = host
+        self.connector = connector
+        _transcript = State(initialValue: CommandTranscript(host: host, connector: connector))
+    }
+
+    public var body: some View {
+        Group {
+            if showsFullTerminal {
+                FullTerminal(host: host, connector: connector)
+            } else {
+                CommandBubbles(transcript: transcript)
+            }
+        }
+        .navigationTitle(host.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button(
+                showsFullTerminal ? "Single commands" : "Full terminal",
+                systemImage: showsFullTerminal ? "text.bubble" : "arrow.up.left.and.arrow.down.right"
+            ) { showsFullTerminal.toggle() }
+        }
+        .onDisappear(perform: transcript.stop)
+    }
+}
+
+/// A terminal with a shell that stays open.
+private struct FullTerminal: View {
     @State private var model: TerminalModel
     @AppStorage(TerminalFontSize.key) private var storedFontSize = TerminalFontSize.standard
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
-    public init(host: Host, connector: any HostConnecting) {
+    init(host: Host, connector: any HostConnecting) {
         _model = State(initialValue: TerminalModel(host: host, connector: connector))
     }
 
@@ -20,7 +53,7 @@ public struct TerminalScreen: View {
         }
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 0) {
             ShellViewContainer(model: model, fontSize: fontSize, isFocused: model.phase == .connected)
                 .padding(.horizontal, 4)
@@ -39,8 +72,6 @@ public struct TerminalScreen: View {
         }
         .background(Color(uiColor: ShellView.background), ignoresSafeAreaEdges: .all)
         .environment(\.colorScheme, .dark)
-        .navigationTitle(model.host.name)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar { TextSizeMenu(size: fontSize) }
         .onAppear(perform: model.resume)

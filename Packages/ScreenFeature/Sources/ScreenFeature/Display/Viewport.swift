@@ -12,6 +12,10 @@ struct Viewport: Equatable {
     var screenSize: ScreenSize {
         didSet { if screenSize != oldValue { fit() } }
     }
+    /// Leaves all the empty space below the picture, where the trackpad is.
+    var alignsToTop = false {
+        didSet { if alignsToTop != oldValue { settle() } }
+    }
     /// 1 shows the whole picture.
     private(set) var zoom: CGFloat = 1
     /// The picture's top left corner in the view.
@@ -117,12 +121,16 @@ struct Viewport: Equatable {
         screenSize = other.screenSize
         zoom = other.zoom
         origin = other.origin
+        alignsToTop = other.alignsToTop
     }
 
     /// Centers a picture that is smaller than the view and keeps a larger one from leaving a gap.
     private mutating func settle() {
         origin.x = Self.settled(origin.x, length: CGFloat(screenSize.width) * scale, in: viewSize.width)
-        origin.y = Self.settled(origin.y, length: CGFloat(screenSize.height) * scale, in: viewSize.height)
+        let height = CGFloat(screenSize.height) * scale
+        origin.y =
+            alignsToTop && height <= viewSize.height
+            ? 0 : Self.settled(origin.y, length: height, in: viewSize.height)
     }
 
     private static func settled(_ origin: CGFloat, length: CGFloat, in space: CGFloat) -> CGFloat {

@@ -6,16 +6,16 @@ struct GestureHelp: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Touch") {
+                Section("On the picture") {
                     LabeledContent("Click", value: "Tap")
                     LabeledContent("Drag", value: "Move one finger")
                 }
-                Section("Trackpad") {
+                Section("Below the picture") {
                     LabeledContent("Move the pointer", value: "Move one finger")
                     LabeledContent("Click", value: "Tap")
                     LabeledContent("Drag", value: "Hold, then move")
                 }
-                Section("Both") {
+                Section("Everywhere") {
                     LabeledContent("Right click", value: "Tap with two fingers")
                     LabeledContent("Scroll", value: "Move two fingers")
                     LabeledContent("Zoom", value: "Pinch")

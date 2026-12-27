@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 struct ScreenFailureView: View {
@@ -17,7 +18,7 @@ struct ScreenFailureView: View {
         } actions: {
             if failure.canReconnect {
                 Button("Reconnect", action: reconnect)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.wide(.main))
             }
         }
     }
