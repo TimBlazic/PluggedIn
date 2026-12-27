@@ -1,7 +1,8 @@
 import Foundation
 import PluggedInCore
 
-/// Keeps the owner's scripts in one file that iOS encrypts while the device is locked.
+/// Keeps the owner's scripts in one file that iOS encrypts while the device is locked. Backups leave it out,
+/// because a script may hold a password.
 public actor SavedCommandStore {
     /// The app's own file. Use one store for each file, so that two can't overwrite each other's changes.
     public static let shared = SavedCommandStore(
@@ -62,5 +63,10 @@ public actor SavedCommandStore {
         )
         try JSONEncoder().encode(Document(commands: commands))
             .write(to: fileURL, options: [.atomic, .completeFileProtection])
+        // Every write makes a new file, which starts without this mark.
+        var file = fileURL
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try file.setResourceValues(values)
     }
 }

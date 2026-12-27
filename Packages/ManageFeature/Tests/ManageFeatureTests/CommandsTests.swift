@@ -24,6 +24,7 @@ struct CommandsTests {
         try await store.save(SavedCommand(hostID: Host.linux.id, name: "B", script: "uptime"))
         mine.name = "C"
         try await store.save(mine)
+        #expect(try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         #expect(try await SavedCommandStore(fileURL: file).commands(for: Host.mac.id) == [mine])
         try await store.removeCommands(for: Host.mac.id)
         #expect(try await store.commands(for: Host.mac.id).isEmpty)
@@ -54,7 +55,8 @@ struct CommandsTests {
         model.start(command)
         while model.run?.state == .running { await Task.yield() }
         #expect(model.run?.state == .finished(output: "red\n", exitStatus: 3, isCut: false))
-        #expect(connector.commands.map(\.body) == [.script("echo $HOME")])
+        #expect(connector.commands.map(\.body) == [.script(#"eval "$(cat)""#)])
+        #expect(connector.commands.map(\.standardInput) == [Secret("echo $HOME")])
     }
 
     @Test func explainsATimeout() async {
