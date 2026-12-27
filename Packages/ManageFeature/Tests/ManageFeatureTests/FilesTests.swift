@@ -236,6 +236,50 @@ struct FilesModelTests {
         FilesModel(runner: HostRunner(host: .mac, connector: FileConnector(files: files)))
     }
 
+    @Test func goesBackTheWayItCame() async throws {
+        let files = InMemoryFileSystem(folders: ["a"])
+        let model = model(files)
+        await model.start()
+        let home = try #require(model.folder)
+        let a = try #require(home.appending("a"))
+        let b = try #require(a.appending("b"))
+        try await files.createFolder(at: b)
+
+        await model.show(a)
+        await model.show(b)
+        #expect(model.trail == [home, a])
+        await model.refresh()
+        #expect(model.trail == [home, a])
+        await model.goBack()
+        #expect(model.folder == a)
+        await model.goBack()
+        #expect(model.folder == home)
+        #expect(model.trail.isEmpty)
+        await model.goBack()
+        #expect(model.folder == home)
+
+        await model.show(home.parent)
+        #expect(model.trail == [home])
+        await model.show(home)
+        #expect(model.trail.isEmpty)
+    }
+
+    @Test func aDeletedFolderDoesNotBlockTheWayBack() async throws {
+        let files = InMemoryFileSystem(folders: ["a", "other"])
+        let model = model(files)
+        await model.start()
+        let home = try #require(model.folder)
+        let a = try #require(home.appending("a"))
+        await model.show(a)
+        await model.show(home.appending("other"))
+        try await files.delete(RemoteFile(path: a, kind: .folder))
+        await model.goBack()
+        #expect(model.notice != nil)
+        #expect(model.trail == [home])
+        await model.goBack()
+        #expect(model.folder == home)
+    }
+
     @Test func searchesOneFolderAtATime() async throws {
         let model = model(InMemoryFileSystem(files: ["Budget.txt": "", ".budget": "", "notes.txt": ""]))
         await model.start()
