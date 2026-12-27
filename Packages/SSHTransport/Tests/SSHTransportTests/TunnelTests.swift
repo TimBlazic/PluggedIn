@@ -179,11 +179,17 @@ private struct EchoService {
 
     private final class Echo: ChannelInboundHandler {
         typealias InboundIn = ByteBuffer
+        private var lastWrite: EventLoopFuture<Void>?
+
         func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-            context.channel.writeAndFlush(unwrapInboundIn(data), promise: nil)
+            lastWrite = context.writeAndFlush(data)
         }
+
         func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
-            if case ChannelEvent.inputClosed = event { context.close(mode: .output, promise: nil) }
+            guard case ChannelEvent.inputClosed = event else { return }
+            // Closing sooner would drop what a slow reader hasn't taken yet.
+            let written = lastWrite ?? context.eventLoop.makeSucceededVoidFuture()
+            written.whenComplete { [channel = context.channel] _ in channel.close(promise: nil) }
         }
     }
 }
