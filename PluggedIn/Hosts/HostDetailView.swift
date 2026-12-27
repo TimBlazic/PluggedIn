@@ -1,6 +1,5 @@
 import ManageFeature
 import PluggedInCore
-import ScreenFeature
 import SwiftUI
 import TerminalFeature
 
@@ -30,12 +29,7 @@ struct HostDetailView: View {
                 }
                 if host.screen != nil {
                     NavigationLink("Screen") {
-                        RemoteScreen(
-                            host: host,
-                            connector: dependencies.sessions,
-                            credentials: dependencies.credentials,
-                            engines: dependencies.screenEngines
-                        )
+                        RemoteScreenPage(host: host)
                     }
                 }
                 NavigationLink("Manage") {

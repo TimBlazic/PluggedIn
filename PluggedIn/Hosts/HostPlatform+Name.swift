@@ -9,3 +9,16 @@ extension HostPlatform {
         }
     }
 }
+
+extension MachineKind {
+    var name: String {
+        switch self {
+        case .macMini: "Mac mini"
+        case .macBook: "MacBook"
+        case .iMac: "iMac"
+        case .laptop: "Laptop"
+        case .desktop: "Desktop"
+        case .server: "Server"
+        }
+    }
+}

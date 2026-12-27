@@ -34,7 +34,7 @@ nonisolated final class ComputerListUITests: XCTestCase {
         let confirm = app.buttons["Delete"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
-        XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add computer"].waitForExistence(timeout: 5))
         XCTAssertFalse(computer.exists)
     }
 

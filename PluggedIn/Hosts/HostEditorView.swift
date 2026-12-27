@@ -61,6 +61,10 @@ struct HostFields: View {
             Picker("System", selection: $draft.platform) {
                 ForEach(HostPlatform.allCases, id: \.self) { Text($0.name) }
             }
+            Picker("Looks like", selection: $draft.machine) {
+                if draft.machine == nil { Text("Find out").tag(MachineKind?.none) }
+                ForEach(draft.platform.machineKinds, id: \.self) { Text($0.name).tag(MachineKind?.some($0)) }
+            }
         } footer: {
             Text("Use the computer's Tailscale name or address.")
         }
