@@ -14,7 +14,7 @@ enum FilePreview: Sendable {
     static let maximumImageBytes = 10 * 1024 * 1024
     static let maximumDocumentBytes = 100 * 1024 * 1024
     private static let maximumPixels = 60_000_000
-    private static let shownPixels = 2048
+    private static let shownPixels = 4096
     /// Common formats only. Others would open rarely used decoders to files from a computer.
     private static let imageTypes: Set<UTType> = [.jpeg, .png, .heic, .gif, .webP, .tiff, .bmp]
 

@@ -35,9 +35,12 @@ enum FileTransfer {
 
     /// Uploads under a temporary name and renames at the end, so a stopped upload never looks like a
     /// complete file, and cleaning up can't delete anything that isn't ours.
+    ///
+    /// - Parameter replaced: The file that makes room. It is deleted only once the new one is in its place.
     static func upload(
         _ source: URL,
         to destination: RemotePath,
+        replacing replaced: RemoteFile? = nil,
         on files: any RemoteFileSystem,
         progress: @escaping TransferProgress
     ) async throws {
@@ -47,11 +50,36 @@ enum FileTransfer {
         do {
             try await files.upload(source, to: partial, progress: progress)
             try Task.checkCancellation()
-            try await files.move(partial, to: destination)
+            if let replaced {
+                // A new task, so that cancelling can't stop halfway through the exchange.
+                try await Task { try await exchange(replaced, for: partial, at: destination, on: files) }
+                    .value
+            } else {
+                try await files.move(partial, to: destination)
+            }
         } catch {
             // A new task, because this one may be cancelled and would refuse to clean up.
             await Task { try? await files.delete(RemoteFile(path: partial, kind: .file)) }.value
             throw error
         }
+    }
+
+    private static func exchange(
+        _ old: RemoteFile,
+        for new: RemotePath,
+        at destination: RemotePath,
+        on files: any RemoteFileSystem
+    ) async throws {
+        guard let backup = old.path.parent?.appending(".pluggedin-\(UUID().uuidString).old") else {
+            throw RemoteFileError.notFound
+        }
+        try await files.move(old.path, to: backup)
+        do {
+            try await files.move(new, to: destination)
+        } catch {
+            try? await files.move(backup, to: old.path)
+            throw error
+        }
+        try await files.delete(RemoteFile(path: backup, kind: old.kind))
     }
 }

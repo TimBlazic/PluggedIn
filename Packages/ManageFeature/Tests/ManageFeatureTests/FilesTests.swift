@@ -9,6 +9,7 @@ import UIKit
 private struct FileSystemStub: RemoteFileSystem {
     var base = InMemoryFileSystem()
     var onUpload: @Sendable () async throws -> Void = {}
+    var onMove: @Sendable (_ source: RemotePath, _ destination: RemotePath) throws -> Void = { _, _ in }
 
     func homeDirectory() async throws -> RemotePath { await base.homeDirectory() }
     func contents(of folder: RemotePath) async throws -> [RemoteFile] { try await base.contents(of: folder) }
@@ -24,6 +25,7 @@ private struct FileSystemStub: RemoteFileSystem {
     }
     func createFolder(at path: RemotePath) async throws { try await base.createFolder(at: path) }
     func move(_ source: RemotePath, to path: RemotePath) async throws {
+        try onMove(source, path)
         try await base.move(source, to: path)
     }
     func delete(_ file: RemoteFile) async throws { try await base.delete(file) }
@@ -258,11 +260,128 @@ struct FilesModelTests {
         defer { try? FileManager.default.removeItem(at: source) }
         let model = model(files)
         await model.start()
-        model.upload(source)
+        model.upload([.file(source)])
         #expect(model.transfer != nil)
         try await Task.sleep(for: .milliseconds(50))
         model.close()
         while model.transfer != nil { try await Task.sleep(for: .milliseconds(5)) }
         #expect(model.notice == nil)
+    }
+
+    /// Makes a file on the phone for each name, with the name as its content.
+    private func picked(_ names: [String]) throws -> (items: [UploadItem], folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let items = try names.map { name in
+            let url = folder.appending(path: name)
+            try Data("new \(name)".utf8).write(to: url)
+            return UploadItem.file(url)
+        }
+        return (items, folder)
+    }
+
+    private func finish(_ model: FilesModel, answering choices: [UploadChoice]) async throws {
+        var left = choices
+        var answered: UUID?
+        while model.transfer != nil {
+            if let conflict = model.conflict, conflict.id != answered {
+                answered = conflict.id
+                conflict.answer(try #require(left.isEmpty ? nil : left.removeFirst()))
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(left.isEmpty)
+    }
+
+    private func texts(_ files: InMemoryFileSystem) async throws -> [String: String] {
+        var result: [String: String] = [:]
+        for file in try await files.contents(of: files.homeDirectory()) where file.kind == .file {
+            let data = try await files.read(file.path, maximumBytes: 100)
+            result[file.path.name] = String(decoding: data, as: UTF8.self)
+        }
+        return result
+    }
+
+    @Test(arguments: [
+        (UploadChoice.replace, ["A.txt": "new A.txt", "b.txt": "new b.txt", "c.txt": "new c.txt"]),
+        (
+            .keepBoth,
+            [
+                "a.txt": "old", "a 2.txt": "old", "A 3.txt": "new A.txt", "b.txt": "old",
+                "b 2.txt": "new b.txt", "c.txt": "new c.txt",
+            ]
+        ),
+        (.skip, ["a.txt": "old", "b.txt": "old", "c.txt": "new c.txt"]),
+    ])
+    func asksOnceBeforeReplacing(choice: UploadChoice, expected: [String: String]) async throws {
+        var present = ["a.txt": "old", "b.txt": "old"]
+        if choice == .keepBoth { present["a 2.txt"] = "old" }
+        let files = InMemoryFileSystem(files: present)
+        let model = model(files)
+        await model.start()
+        let (items, folder) = try picked(["A.txt", "b.txt", "c.txt"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.upload(items)
+        try await finish(model, answering: [choice])
+        #expect(model.notice == nil)
+        #expect(try await texts(files) == expected)
+    }
+
+    @Test func neverReplacesAFolder() async throws {
+        let files = InMemoryFileSystem(files: ["a.txt": "old"])
+        let model = model(files)
+        await model.start()
+        await model.createFolder(named: "b.txt")
+        let (items, folder) = try picked(["a.txt", "b.txt"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.upload(items)
+        try await finish(model, answering: [.replace, .keepBoth])
+        #expect(try await texts(files) == ["a.txt": "new a.txt", "b 2.txt": "new b.txt"])
+    }
+
+    @Test func cancellingTheQuestionUploadsNothing() async throws {
+        let files = InMemoryFileSystem(files: ["a.txt": "old"])
+        let model = model(files)
+        await model.start()
+        let (items, folder) = try picked(["a.txt"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.upload(items)
+        while model.conflict == nil { try await Task.sleep(for: .milliseconds(2)) }
+        model.cancelTransfer()
+        while model.transfer != nil { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(model.conflict == nil)
+        #expect(model.notice == nil)
+        #expect(try await texts(files) == ["a.txt": "old"])
+    }
+
+    @Test func keepsTheOldFileWhenReplacingFails() async throws {
+        let base = InMemoryFileSystem(files: ["a.txt": "old"])
+        let files = FileSystemStub(base: base) { throw HostConnectionError.closed }
+        let model = model(files)
+        await model.start()
+        let (items, folder) = try picked(["a.txt"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.upload(items)
+        try await finish(model, answering: [.replace])
+        #expect(model.notice != nil)
+        #expect(try await texts(base) == ["a.txt": "old"])
+    }
+
+    @Test func putsTheOldFileBackWhenTheNewOneCannotTakeItsPlace() async throws {
+        let base = InMemoryFileSystem(files: ["a.txt": "old"])
+        let files = FileSystemStub(
+            base: base,
+            onMove: { source, _ in
+                if source.name.hasSuffix(".part") { throw RemoteFileError.permissionDenied }
+            }
+        )
+        let model = model(files)
+        await model.start()
+        let (items, folder) = try picked(["a.txt"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        model.upload(items)
+        try await finish(model, answering: [.replace])
+        #expect(model.notice != nil)
+        #expect(try await texts(base) == ["a.txt": "old"])
     }
 }

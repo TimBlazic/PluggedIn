@@ -12,6 +12,7 @@ struct FilePreviewView: View {
     @State private var preview: FilePreview?
     @State private var problem: Problem?
     @State private var progress: Double?
+    @State private var isZoomed = false
 
     var body: some View {
         NavigationStack {
@@ -38,23 +39,12 @@ struct FilePreviewView: View {
     private var content: some View {
         switch preview {
         case .text(let text, let isCut):
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if isCut {
-                        Text("Only the start of the file is shown.").foregroundStyle(.secondary)
-                    }
-                    Text(verbatim: text.isEmpty ? "This file is empty." : text)
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-            }
+            TextPreview(text: text, isCut: isCut)
         case .image(let image):
-            Image(decorative: image, scale: 1)
-                .resizable()
-                .scaledToFit()
-                .accessibilityLabel(DisplayText.line(file.path.name))
+            ZoomableImage(image: image, label: DisplayText.line(file.path.name), isZoomed: $isZoomed)
+                .ignoresSafeArea(edges: .bottom)
+                // Moving around in a large picture would close the sheet.
+                .interactiveDismissDisabled(isZoomed)
         case .document(let copy):
             DocumentView(url: copy.url).ignoresSafeArea(edges: .bottom)
         case nil:
@@ -86,6 +76,42 @@ struct FilePreviewView: View {
         } catch {
             problem = Problem(error, on: model.hostName)
         }
+    }
+}
+
+/// Text that gets larger and smaller with a pinch, and still wraps to the width of the phone.
+private struct TextPreview: View {
+    let text: String
+    let isCut: Bool
+
+    @ScaledMetric(relativeTo: .footnote) private var fontSize = 13
+    @State private var scale = 1.0
+    @State private var scaleBefore: Double?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if isCut {
+                    Text("Only the start of the file is shown.").foregroundStyle(.secondary)
+                }
+                Text(verbatim: text.isEmpty ? "This file is empty." : text)
+                    .font(.system(size: fontSize * scale, design: .monospaced))
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { pinch in
+                    let start = scaleBefore ?? scale
+                    scaleBefore = start
+                    // Steps, because a long text takes a moment to lay out again.
+                    let wanted = (start * pinch.magnification * 10).rounded() / 10
+                    scale = min(max(wanted, 0.6), 4)
+                }
+                .onEnded { _ in scaleBefore = nil }
+        )
     }
 }
 

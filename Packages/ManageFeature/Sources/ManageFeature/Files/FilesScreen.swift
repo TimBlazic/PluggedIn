@@ -1,4 +1,5 @@
 import DesignSystem
+import PhotosUI
 import PluggedInCore
 import SwiftUI
 
@@ -10,7 +11,9 @@ struct FilesScreen: View {
     @State private var deleted: RemoteFile?
     @State private var renamed: RemoteFile?
     @State private var isNamingFolder = false
-    @State private var isChoosingUpload = false
+    @State private var isChoosingFiles = false
+    @State private var isChoosingPhotos = false
+    @State private var photos: [PhotosPickerItem] = []
     @State private var name = ""
 
     init(runner: HostRunner) {
@@ -22,8 +25,11 @@ struct FilesScreen: View {
             .navigationTitle(model.folder.map { DisplayText.line($0.name) } ?? "Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button("Upload file", systemImage: "square.and.arrow.up") { isChoosingUpload = true }
-                    .disabled(model.folder == nil || model.transfer != nil)
+                Menu("Upload", systemImage: "square.and.arrow.up") {
+                    Button("Photos and Videos", systemImage: "photo") { isChoosingPhotos = true }
+                    Button("Files", systemImage: "folder") { isChoosingFiles = true }
+                }
+                .disabled(model.folder == nil || model.transfer != nil)
                 menu
             }
             .safeAreaInset(edge: .bottom) {
@@ -43,8 +49,38 @@ struct FilesScreen: View {
                 FilePreviewView(file: file, model: model) { downloadAfterPreview = file }
             }
             .sheet(item: $model.downloaded) { DownloadedFileView(file: $0) }
-            .fileImporter(isPresented: $isChoosingUpload, allowedContentTypes: [.data]) { result in
-                if let file = try? result.get() { model.upload(file) }
+            .fileImporter(
+                isPresented: $isChoosingFiles,
+                allowedContentTypes: [.data],
+                allowsMultipleSelection: true
+            ) { result in
+                if let files = try? result.get() { model.upload(files.map(UploadItem.file)) }
+            }
+            .photosPicker(
+                isPresented: $isChoosingPhotos,
+                selection: $photos,
+                matching: .any(of: [.images, .videos]),
+                preferredItemEncoding: .current
+            )
+            .onChange(of: photos) {
+                guard !photos.isEmpty else { return }
+                model.upload(photos.map(UploadItem.photo))
+                photos = []
+            }
+            .alert(
+                model.conflict.map { "\($0.name) already exists" } ?? "",
+                isPresented: .constant(model.conflict != nil),
+                presenting: model.conflict
+            ) { conflict in
+                Button("Keep Both") { conflict.answer(.keepBoth) }
+                if conflict.canReplace {
+                    Button("Replace", role: .destructive) { conflict.answer(.replace) }
+                }
+                Button("Skip", role: .cancel) { conflict.answer(.skip) }
+            } message: { conflict in
+                if conflict.isForAll {
+                    Text("Your answer also goes for the other files of this upload that already exist.")
+                }
             }
             .alert("New folder", isPresented: $isNamingFolder) {
                 nameField
@@ -215,10 +251,16 @@ private struct TransferBar: View {
     let transfer: FilesModel.Transfer
     let cancel: () -> Void
 
+    private var title: String {
+        let action = transfer.direction == .upload ? "Uploading" : "Downloading"
+        guard transfer.count > 1 else { return "\(action) \(transfer.name)" }
+        return "\(action) \(transfer.position) of \(transfer.count)  \(transfer.name)"
+    }
+
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
-                Text("\(transfer.direction == .upload ? "Uploading" : "Downloading") \(transfer.name)")
+                Text(title)
                     .textRole(.status)
                     .foregroundStyle(.ink)
                     .lineLimit(1)
