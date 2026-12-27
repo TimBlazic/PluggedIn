@@ -1,0 +1,252 @@
+import PluggedInCore
+import SwiftUI
+import UIKit
+
+/// The computer's screen, with touches and keys passed on to it.
+struct ScreenCanvas: UIViewRepresentable {
+    let model: ScreenControls
+    var isKeyboardShown: Bool
+
+    func makeUIView(context: Context) -> ScreenCanvasView {
+        ScreenCanvasView(controls: model)
+    }
+
+    func updateUIView(_ view: ScreenCanvasView, context: Context) {
+        view.isKeyboardShown = isKeyboardShown
+    }
+
+    static func dismantleUIView(_ view: ScreenCanvasView, coordinator: ()) {
+        view.letGo()
+    }
+}
+
+final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizerDelegate {
+    private let controls: ScreenControls
+    private var pointer: PointerInput { controls.pointer }
+    private var keyboard: KeyboardInput { controls.keyboard }
+
+    private let marker = UIImageView(image: UIImage(systemName: "cursorarrow"))
+    private let drag = UIPanGestureRecognizer()
+    private let twoFingerPan = UIPanGestureRecognizer()
+    private let pinch = UIPinchGestureRecognizer()
+    /// Where the finger landed. A drag is recognized only after the finger moved.
+    private var dragStart = CGPoint.zero
+    private var lastHoldPlace: CGPoint?
+    private var blockedSwipes: [UIGestureRecognizer] = []
+
+    /// The canvas always listens for a hardware keyboard, so without the phone's keyboard it asks for an
+    /// empty one.
+    var isKeyboardShown = false {
+        didSet {
+            guard isKeyboardShown != oldValue else { return }
+            reloadInputViews()
+            becomeFirstResponder()
+        }
+    }
+
+    init(controls: ScreenControls) {
+        self.controls = controls
+        super.init(frame: .zero)
+        controls.onNewContent = { [weak self] in self?.setNeedsRedraw() }
+
+        marker.tintColor = .white
+        marker.layer.shadowColor = UIColor.black.cgColor
+        marker.layer.shadowOpacity = 1
+        marker.layer.shadowRadius = 1
+        marker.layer.shadowOffset = .zero
+        marker.layer.anchorPoint = .zero
+        addSubview(marker)
+        addGestures()
+
+        isAccessibilityElement = true
+        accessibilityTraits = .allowsDirectInteraction
+        accessibilityLabel = "Computer's screen"
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
+        frameToShow = controls.frame
+        picture = pointer.viewport.picture
+        marker.isHidden = pointer.mode == .touch
+        marker.layer.position = pointer.marker
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if pointer.viewport.viewSize != bounds.size { pointer.viewport.viewSize = bounds.size }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { becomeFirstResponder() }
+        blockBackSwipe(window != nil)
+    }
+
+    /// Swiping across the computer's screen must not close it. The back button still does.
+    private func blockBackSwipe(_ isBlocked: Bool) {
+        if isBlocked, blockedSwipes.isEmpty {
+            let controller = sequence(first: self as UIResponder, next: \.next)
+                .lazy.compactMap { $0 as? UINavigationController }.first
+            let swipes = [
+                controller?.interactivePopGestureRecognizer,
+                controller?.interactiveContentPopGestureRecognizer,
+            ]
+            blockedSwipes = swipes.compactMap(\.self).filter(\.isEnabled)
+        }
+        for swipe in blockedSwipes { swipe.isEnabled = !isBlocked }
+        if !isBlocked { blockedSwipes = [] }
+    }
+
+    func letGo() {
+        pointer.release()
+        keyboard.releaseAll()
+    }
+
+    // MARK: Keyboard
+
+    override var canBecomeFirstResponder: Bool { true }
+    override var inputView: UIView? { isKeyboardShown ? nil : UIView() }
+
+    override func resignFirstResponder() -> Bool {
+        keyboard.releaseAll()
+        return super.resignFirstResponder()
+    }
+
+    let hasText = true
+    // The computer has its own corrections, and the phone's would rewrite commands and passwords.
+    var autocorrectionType = UITextAutocorrectionType.no
+    var autocapitalizationType = UITextAutocapitalizationType.none
+    var spellCheckingType = UITextSpellCheckingType.no
+    var smartQuotesType = UITextSmartQuotesType.no
+    var smartDashesType = UITextSmartDashesType.no
+    var smartInsertDeleteType = UITextSmartInsertDeleteType.no
+    var inlinePredictionType = UITextInlinePredictionType.no
+    var keyboardAppearance = UIKeyboardAppearance.dark
+
+    func insertText(_ text: String) { keyboard.type(text) }
+    func deleteBackward() { keyboard.tap(.backspace) }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for key in presses.compactMap(\.key) { keyboard.press(HardwareKey(key)) }
+        let others = presses.filter { $0.key == nil }
+        if !others.isEmpty { super.pressesBegan(others, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for key in presses.compactMap(\.key) { keyboard.release(key.keyCode) }
+        let others = presses.filter { $0.key == nil }
+        if !others.isEmpty { super.pressesEnded(others, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        keyboard.releaseAll()
+        super.pressesCancelled(presses, with: event)
+    }
+
+    // MARK: Gestures
+
+    private func addGestures() {
+        isMultipleTouchEnabled = true
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(tappedWithTwoFingers))
+        twoFingerTap.numberOfTouchesRequired = 2
+
+        drag.addTarget(self, action: #selector(dragged))
+        drag.maximumNumberOfTouches = 1
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
+        hold.minimumPressDuration = 0.35
+
+        twoFingerPan.addTarget(self, action: #selector(movedTwoFingers))
+        twoFingerPan.minimumNumberOfTouches = 2
+        twoFingerPan.maximumNumberOfTouches = 2
+        pinch.addTarget(self, action: #selector(movedTwoFingers))
+
+        let viewPan = UIPanGestureRecognizer(target: self, action: #selector(movedThreeFingers))
+        viewPan.minimumNumberOfTouches = 3
+
+        for gesture in [tap, twoFingerTap, drag, hold, twoFingerPan, pinch, viewPan] {
+            gesture.delegate = self
+            addGestureRecognizer(gesture)
+        }
+    }
+
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        becomeFirstResponder()
+        pointer.tap(at: gesture.location(in: self))
+    }
+
+    @objc private func tappedWithTwoFingers(_ gesture: UITapGestureRecognizer) {
+        pointer.twoFingerTap(at: gesture.location(in: self))
+    }
+
+    @objc private func dragged(_ gesture: UIPanGestureRecognizer) {
+        let place = gesture.location(in: self)
+        let movement = gesture.translation(in: self)
+        gesture.setTranslation(.zero, in: self)
+        switch gesture.state {
+        case .began:
+            pointer.dragBegan(at: dragStart)
+            pointer.dragMoved(to: place, by: CGVector(dx: place.x - dragStart.x, dy: place.y - dragStart.y))
+        case .changed:
+            pointer.dragMoved(to: place, by: CGVector(dx: movement.x, dy: movement.y))
+        case .ended, .cancelled, .failed:
+            pointer.dragEnded()
+        default: break
+        }
+    }
+
+    @objc private func held(_ gesture: UILongPressGestureRecognizer) {
+        let place = gesture.location(in: self)
+        switch gesture.state {
+        case .began:
+            pointer.holdBegan()
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .changed:
+            if let last = lastHoldPlace {
+                pointer.dragMoved(to: place, by: CGVector(dx: place.x - last.x, dy: place.y - last.y))
+            }
+        case .ended, .cancelled, .failed:
+            pointer.dragEnded()
+            lastHoldPlace = nil
+            return
+        default: return
+        }
+        lastHoldPlace = place
+    }
+
+    @objc private func movedTwoFingers(_ gesture: UIGestureRecognizer) {
+        let isActive = [twoFingerPan, pinch].contains { $0.state == .began || $0.state == .changed }
+        guard isActive else { return pointer.twoFingersEnded() }
+        // When one finger lifts first, the middle jumps to the other finger.
+        guard gesture.numberOfTouches == 2 else { return }
+        let translation = twoFingerPan.translation(in: self)
+        pointer.twoFingersMoved(
+            at: gesture.location(in: self),
+            translation: CGVector(dx: translation.x, dy: translation.y),
+            scale: pinch.state == .began || pinch.state == .changed ? pinch.scale : 1
+        )
+    }
+
+    @objc private func movedThreeFingers(_ gesture: UIPanGestureRecognizer) {
+        let movement = gesture.translation(in: self)
+        gesture.setTranslation(.zero, in: self)
+        pointer.viewport.pan(by: CGVector(dx: movement.x, dy: movement.y))
+    }
+
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        gesture is UILongPressGestureRecognizer ? pointer.mode == .trackpad : true
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gesture === drag, drag.numberOfTouches == 0 { dragStart = touch.location(in: self) }
+        return true
+    }
+
+    func gestureRecognizer(
+        _ gesture: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        let pair: Set = [gesture, other]
+        return pair == [twoFingerPan, pinch]
+    }
+}
