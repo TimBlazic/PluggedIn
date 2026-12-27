@@ -42,17 +42,10 @@ final class WakeModel {
     var isBusy: Bool { state == .sending || state == .waiting }
 
     func wake() async {
-        guard !isBusy, let address = host.wake?.macAddress, let helper else { return }
+        guard !isBusy, host.wake != nil, let helper else { return }
         state = .sending
         do {
-            let runner = HostRunner(host: helper, connector: connector)
-            let result = try await runner.run(runner.system.wakeCommand(for: address))
-            if result.has(.unsupported) {
-                throw ManageError.failed("\(helper.name) needs Perl or Python to send the wake signal.")
-            }
-            guard result.has(.done) else {
-                throw result.shortError.map(ManageError.failed) ?? ManageError.unexpectedOutput
-            }
+            try await HostStatusReader(connector: connector).sendWakeSignal(to: host, from: helper)
         } catch {
             state = .idle
             notice = Problem(error, on: helper.name)

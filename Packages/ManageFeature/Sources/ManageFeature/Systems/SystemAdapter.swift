@@ -8,6 +8,9 @@ protocol SystemAdapter: Sendable {
     var healthCommand: RemoteCommand { get }
     func health(from result: CommandResult) throws -> HealthReading
 
+    var machineCommand: RemoteCommand { get }
+    func machineKind(from result: CommandResult) -> MachineKind?
+
     var processListCommand: RemoteCommand { get }
     func processes(from result: CommandResult) throws -> [RemoteProcess]
     /// False when the system has no way to ask a program to quit over SSH, only to end it.

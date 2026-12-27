@@ -8,14 +8,14 @@ enum ManageError: Error, Equatable {
 }
 
 /// An error in words the owner can act on.
-struct Problem: Equatable {
-    var title: String
-    var message: String
+public struct Problem: Equatable, Sendable {
+    public internal(set) var title: String
+    public internal(set) var message: String
     /// False when trying again can't help, because the computer has to be paired first.
     var canRetry = true
 
     /// Returns `nil` for a cancelled task, which isn't a problem.
-    init?(_ error: any Error, on hostName: String) {
+    public init?(_ error: any Error, on hostName: String) {
         title = "Something went wrong"
         switch error {
         case is CancellationError:
