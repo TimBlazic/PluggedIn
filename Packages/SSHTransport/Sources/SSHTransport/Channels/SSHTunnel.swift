@@ -82,6 +82,7 @@ private final class TunnelEnd: ChannelInboundHandler {
     private var context: ChannelHandlerContext?
     private var partner: TunnelEnd?
     private var wasJoined = false
+    private var hasReadEverything = false
     private var finishedWriting: EventLoopFuture<Void>?
 
     init() {}
@@ -123,7 +124,8 @@ private final class TunnelEnd: ChannelInboundHandler {
 
     func channelReadComplete(context: ChannelHandlerContext) {
         partner?.context?.flush()
-        readWhilePartnerKeepsUp()
+        // The last data and the end can arrive together, and the end is only reported after this call.
+        context.eventLoop.assumeIsolated().execute { self.readWhilePartnerKeepsUp() }
     }
 
     func channelWritabilityChanged(context: ChannelHandlerContext) {
@@ -132,6 +134,7 @@ private final class TunnelEnd: ChannelInboundHandler {
 
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if case ChannelEvent.inputClosed = event {
+            hasReadEverything = true
             partner?.finishWriting()
         }
         context.fireUserInboundEventTriggered(event)
@@ -146,8 +149,10 @@ private final class TunnelEnd: ChannelInboundHandler {
         context.fireChannelInactive()
     }
 
+    /// Never reads past the end: Network.framework answers that with an error and closes the connection, which
+    /// loses the replies still on their way.
     private func readWhilePartnerKeepsUp() {
-        guard let partner = partner?.context?.channel, partner.isWritable else { return }
+        guard !hasReadEverything, let partner = partner?.context?.channel, partner.isWritable else { return }
         context?.read()
     }
 
