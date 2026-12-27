@@ -11,7 +11,7 @@ enum PowerAction: String, CaseIterable, Identifiable, Sendable {
         case .lock: "Lock"
         case .sleep: "Sleep"
         case .restart: "Restart"
-        case .shutDown: "Shut Down"
+        case .shutDown: "Shut down"
         }
     }
 

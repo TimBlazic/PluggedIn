@@ -51,11 +51,7 @@ struct CommandsScreen: View {
         .sheet(item: $edited) { command in
             CommandEditor(command: command, platform: platform, save: model.save)
         }
-        .sheet(
-            isPresented: Binding(get: { model.run != nil }, set: { if !$0 { model.dismissRun() } })
-        ) {
-            CommandOutputView(model: model)
-        }
+        .commandOutput(of: model)
         .alert(
             model.pending.map { "Run \($0.name)?" } ?? "",
             isPresented: Binding(isPresenting: $model.pending),
@@ -67,6 +63,15 @@ struct CommandsScreen: View {
             Text("It runs on \(model.hostName).")
         }
         .alert($model.notice)
+    }
+}
+
+extension View {
+    /// Shows the running command and then its output.
+    func commandOutput(of model: CommandsModel) -> some View {
+        sheet(isPresented: Binding(get: { model.run != nil }, set: { if !$0 { model.dismissRun() } })) {
+            CommandOutputView(model: model)
+        }
     }
 }
 

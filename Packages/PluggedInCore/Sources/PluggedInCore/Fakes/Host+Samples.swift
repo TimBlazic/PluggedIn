@@ -2,21 +2,44 @@
     import Foundation
 
     extension Host {
-        /// One computer of each kind, at addresses reserved for documentation.
+        /// Computers of each kind, at addresses reserved for documentation. The last one is ``asleep``.
         public static let samples: [Host] = [
-            sample("Mac mini", "192.0.2.10", .macOS, .vnc(port: .vnc)),
-            sample("Office PC", "192.0.2.20", .windows, .rdp(port: .rdp)),
-            sample("Home server", "192.0.2.30", .linux, nil),
+            macMini,
+            sample("Office PC", 20, .windows, .desktop, .rdp(port: .rdp)),
+            sample("Home server", 30, .linux, .server, nil),
+            sample("MacBook Pro", 40, .macOS, .macBook, .vnc(port: .vnc)),
+            asleep,
         ]
+
+        private static let macMini = sample("Mac mini", 10, .macOS, .macMini, .vnc(port: .vnc))
+
+        /// The Mac mini can wake it.
+        public static let asleep: Host = {
+            var host = sample("Studio iMac", 50, .macOS, .iMac, .vnc(port: .vnc))
+            host.wake = MACAddress("02:00:5e:10:00:01").map {
+                WakeSettings(macAddress: $0, helper: macMini.id)
+            }
+            return host
+        }()
 
         private static func sample(
             _ name: String,
-            _ address: String,
+            _ number: Int,
             _ platform: HostPlatform,
+            _ machine: MachineKind,
             _ screen: ScreenMethod?
         ) -> Host {
-            guard let address = HostAddress(address) else { preconditionFailure("Invalid sample address") }
-            return Host(name: name, address: address, username: "demo", platform: platform, screen: screen)
+            guard let address = HostAddress("192.0.2.\(number)") else {
+                preconditionFailure("Invalid sample address")
+            }
+            return Host(
+                name: name,
+                address: address,
+                username: "demo",
+                platform: platform,
+                machine: machine,
+                screen: screen
+            )
         }
     }
 #endif

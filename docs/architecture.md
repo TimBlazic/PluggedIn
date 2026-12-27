@@ -1,6 +1,6 @@
 # Architecture
 
-The app is one Xcode project and a local Swift package per module. Every package depends on `PluggedInCore` and on no other package of ours. The app target is the only place that knows them all.
+The app is one Xcode project and a local Swift package per module. A package may depend on `PluggedInCore` and, if it has screens, on `DesignSystem`, but on no other package of ours. The app target is the only place that knows them all.
 
 ```
                  PluggedIn (app)

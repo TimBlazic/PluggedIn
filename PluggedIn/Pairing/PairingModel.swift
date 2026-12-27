@@ -79,6 +79,7 @@ final class PairingModel {
             port: host.port,
             username: host.username,
             platform: host.platform,
+            machine: host.platform == known.platform ? known.machine : nil,
             screen: host.screen ?? known.screen,
             wake: wake
         )

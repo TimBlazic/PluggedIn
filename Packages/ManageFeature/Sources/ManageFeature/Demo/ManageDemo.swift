@@ -7,8 +7,9 @@
         @Sendable
         public static func respond(_ host: Host, _ command: RemoteCommand) -> CommandResult {
             let system = host.platform.adapter
-            if command == system.healthCommand { return output(health(of: host.platform)) }
+            if command == system.healthCommand { return output(health(of: host)) }
             if command == system.processListCommand { return output(processes(of: host.platform)) }
+            if command == system.machineCommand { return output("") }
             if command == system.diskLockCommand { return output("filevault true\nversion 26.2\n") }
             if case .script(let text) = command.body, !text.contains("pluggedin:") {
                 return output("Demo computers don't run commands.\n")
@@ -20,8 +21,8 @@
             CommandResult(exitStatus: 0, standardOutput: Data(text.utf8))
         }
 
-        private static func health(of platform: HostPlatform) -> String {
-            switch platform {
+        private static func health(of host: Host) -> String {
+            switch host.platform {
             case .macOS:
                 """
                 CPU usage: 12.50% user, 6.25% sys, 81.25% idle
@@ -34,7 +35,7 @@
                 disk /dev/disk3s5 482797652 271000000 190000000 59% /System/Volumes/Data
                 boot { sec = 1700000000, usec = 0 } Tue Nov 14 22:13:20 2023
                 now 1700273600
-                 -InternalBattery-0 (id=1)\t82%; discharging; 5:10 remaining present: true
+                \(host.shownMachine == .macBook ? " -InternalBattery-0 (id=1)\t82%; discharging; 5:10 remaining present: true" : "")
                 """
             case .windows:
                 """

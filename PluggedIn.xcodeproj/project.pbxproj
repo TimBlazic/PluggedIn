@@ -14,6 +14,7 @@
 		504C47000000000000000009 /* SecureStore in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000A /* SecureStore */; };
 		504C4700000000000000000B /* SSHTransport in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000C /* SSHTransport */; };
 		504C4700000000000000000D /* TerminalFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 504C4700000000000000000E /* TerminalFeature */; };
+		504C47000000000000000060 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 504C47000000000000000061 /* DesignSystem */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -45,6 +46,7 @@
 		504C470000000000000000A4 /* SecureStore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = SecureStore; sourceTree = "<group>"; };
 		504C470000000000000000A5 /* SSHTransport */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = SSHTransport; sourceTree = "<group>"; };
 		504C470000000000000000A6 /* TerminalFeature */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TerminalFeature; sourceTree = "<group>"; };
+		504C47000000000000000062 /* DesignSystem */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = DesignSystem; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +83,7 @@
 				504C47000000000000000009 /* SecureStore in Frameworks */,
 				504C4700000000000000000B /* SSHTransport in Frameworks */,
 				504C4700000000000000000D /* TerminalFeature in Frameworks */,
+				504C47000000000000000060 /* DesignSystem in Frameworks */,
 			);
 		};
 		504C4700000000000000001C /* Frameworks */ = {
@@ -129,6 +132,7 @@
 				504C470000000000000000A4 /* SecureStore */,
 				504C470000000000000000A5 /* SSHTransport */,
 				504C470000000000000000A6 /* TerminalFeature */,
+				504C47000000000000000062 /* DesignSystem */,
 			);
 			path = Packages;
 			sourceTree = "<group>";
@@ -160,6 +164,7 @@
 				504C4700000000000000000A /* SecureStore */,
 				504C4700000000000000000C /* SSHTransport */,
 				504C4700000000000000000E /* TerminalFeature */,
+				504C47000000000000000061 /* DesignSystem */,
 			);
 			productName = PluggedIn;
 			productReference = 504C47000000000000000013 /* PluggedIn.app */;
@@ -251,6 +256,7 @@
 				504C47000000000000000032 /* XCLocalSwiftPackageReference "Packages/SecureStore" */,
 				504C47000000000000000033 /* XCLocalSwiftPackageReference "Packages/SSHTransport" */,
 				504C47000000000000000034 /* XCLocalSwiftPackageReference "Packages/TerminalFeature" */,
+				504C47000000000000000063 /* XCLocalSwiftPackageReference "Packages/DesignSystem" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 504C4700000000000000001F /* Products */;
@@ -501,6 +507,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/TerminalFeature;
 		};
+		504C47000000000000000063 /* XCLocalSwiftPackageReference "Packages/DesignSystem" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DesignSystem;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -531,6 +541,10 @@
 		504C4700000000000000000E /* TerminalFeature */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TerminalFeature;
+		};
+		504C47000000000000000061 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DesignSystem;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

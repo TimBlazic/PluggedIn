@@ -23,6 +23,10 @@ final class AppModel {
     func pair(_ host: Host, expecting fingerprints: Set<HostKeyFingerprint>, password: Secret) async throws {
         await dependencies.sessions.disconnect(host.id)
         try await dependencies.pairing.pair(host, expecting: fingerprints, password: password)
+        var host = host
+        if host.machine == nil {
+            host.machine = try? await dependencies.status.machineKind(of: host)
+        }
         do {
             try await save(host)
         } catch {

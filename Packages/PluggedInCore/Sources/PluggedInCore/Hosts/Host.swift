@@ -13,6 +13,8 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
     public var port: NetworkPort
     public var username: String
     public var platform: HostPlatform
+    /// `nil` until setup found it out or the owner chose it. Use ``shownMachine`` to show one.
+    public var machine: MachineKind?
     /// `nil` when the owner did not set up screen sharing on this computer.
     public var screen: ScreenMethod?
     /// `nil` when the computer can't be woken over the network.
@@ -25,6 +27,7 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         port: NetworkPort = .ssh,
         username: String,
         platform: HostPlatform,
+        machine: MachineKind? = nil,
         screen: ScreenMethod? = nil,
         wake: WakeSettings? = nil
     ) {
@@ -34,6 +37,7 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         self.port = port
         self.username = username
         self.platform = platform
+        self.machine = machine
         self.screen = screen
         self.wake = wake
     }

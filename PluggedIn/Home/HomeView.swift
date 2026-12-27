@@ -1,0 +1,253 @@
+import DesignSystem
+import ManageFeature
+import PluggedInCore
+import SecureStore
+import SwiftUI
+import TerminalFeature
+
+enum Route: Hashable {
+    case computer(Host.ID)
+    case screen(Host.ID)
+    case terminal(Host.ID)
+}
+
+struct HomeView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(AppLock.self) private var lock
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("lastComputer") private var lastComputer = ""
+    @State private var home: HomeModel
+    @State private var path: [Route] = []
+    @State private var isAdding = false
+    @State private var hasLoadingFailed = false
+    @State private var isSearching = false
+    @State private var search = ""
+
+    init(app: AppModel) {
+        _home = State(initialValue: HomeModel(app: app))
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    header
+                    content
+                }
+                .padding(.bottom, 30)
+            }
+            .background(.page)
+            .refreshable { await home.refresh() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Plugged In")
+            .navigationDestination(for: Route.self, destination: destination)
+            .sheet(isPresented: $isAdding) { PairingView(app: app) }
+        }
+        .tint(.ink)
+        .task { await load() }
+        .task(id: watched) {
+            // Reading a computer uses the key, so while the app is locked it would ask for Face ID.
+            if watched != nil { await home.watch() }
+        }
+        .alert(
+            home.notice?.title ?? "",
+            isPresented: Binding {
+                home.notice != nil
+            } set: {
+                if !$0 { home.notice = nil }
+            },
+            presenting: home.notice
+        ) { _ in
+        } message: {
+            Text($0.message)
+        }
+    }
+
+    /// What to check now. A change, such as an added computer, starts the checks again.
+    private var watched: [Host]? {
+        scenePhase == .active && lock.state == .unlocked ? app.hosts : nil
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text("Plugged In").textRole(.header).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if !app.hosts.isEmpty {
+                Button(
+                    isSearching ? "Stop searching" : "Search",
+                    systemImage: isSearching ? "xmark" : "magnifyingglass"
+                ) {
+                    isSearching.toggle()
+                    search = ""
+                }
+            }
+            Button("Add computer", systemImage: "plus") { isAdding = true }
+                .disabled(hasLoadingFailed)
+        }
+        .buttonStyle(.round())
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if hasLoadingFailed {
+            HomeMessage(
+                title: "Couldn't open your computers",
+                text: "They're still on this iPhone.",
+                action: "Try again"
+            ) { Task { await load() } }
+        } else if app.hosts.isEmpty {
+            HomeMessage(
+                title: "Add your first computer",
+                text: "See its screen, use its terminal and manage it from here.",
+                action: "Add computer"
+            ) { isAdding = true }
+        } else {
+            if isSearching {
+                SearchField(text: $search)
+            } else {
+                HomeSummary(statuses: app.hosts.map(home.status))
+                if let host = lastHost {
+                    Button("Continue on \(host.name)") {
+                        path =
+                            host.screen == nil
+                            ? [.computer(host.id)] : [.computer(host.id), .screen(host.id)]
+                    }
+                    .buttonStyle(.wide(.main))
+                    .padding(.horizontal, 20)
+                }
+            }
+            VStack(spacing: 8) {
+                ForEach(foundHosts) { host in
+                    HostCard(
+                        host: host,
+                        status: home.status(of: host),
+                        canWake: app.wakeHelper(for: host) != nil
+                    ) {
+                        path = [.computer(host.id)]
+                    } wake: {
+                        Task { await home.wake(host) }
+                    }
+                }
+                if foundHosts.isEmpty {
+                    Text("No computer has that name.")
+                        .textRole(.body)
+                        .foregroundStyle(.quietText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var foundHosts: [Host] {
+        search.isEmpty ? home.hosts : home.hosts.filter { $0.name.localizedStandardContains(search) }
+    }
+
+    private var lastHost: Host? {
+        app.hosts.first { $0.id.uuidString == lastComputer && home.status(of: $0).isOn }
+    }
+
+    @ViewBuilder
+    private func destination(for route: Route) -> some View {
+        switch route {
+        case .computer(let id):
+            if let host = app.hosts.first(where: { $0.id == id }) {
+                HostDetailView(host: host) { path.append($0) }
+                    .onAppear { lastComputer = id.uuidString }
+            }
+        case .screen(let id):
+            if let host = app.hosts.first(where: { $0.id == id }) {
+                RemoteScreenPage(host: host)
+            }
+        case .terminal(let id):
+            if let host = app.hosts.first(where: { $0.id == id }) {
+                TerminalScreen(host: host, connector: app.dependencies.sessions)
+            }
+        }
+    }
+
+    private func load() async {
+        do {
+            try await app.load()
+            hasLoadingFailed = false
+        } catch {
+            hasLoadingFailed = true
+        }
+    }
+}
+
+private struct HomeSummary: View {
+    let statuses: [HostStatus]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(first)
+            if let second { Text(second).foregroundStyle(.summaryText) }
+        }
+        .textRole(.summary)
+        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 24)
+        .padding(.top, 4)
+    }
+
+    private var first: String {
+        let on = statuses.count(where: \.isOn)
+        if on == 0 { return statuses.contains(.checking) ? "Checking…" : "No computers on" }
+        return on == 1 ? "1 computer on" : "\(on) computers on"
+    }
+
+    private var second: String? {
+        let asleep = statuses.count { $0 == .asleep || $0 == .waking }
+        let unreachable = statuses.count { $0 == .unreachable }
+        if asleep > 0 { return "\(asleep) asleep" }
+        return unreachable > 0 ? "\(unreachable) out of reach" : nil
+    }
+}
+
+private struct HomeMessage: View {
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+    let action: LocalizedStringKey
+    let perform: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).textRole(.summary)
+                Text(text).textRole(.body).foregroundStyle(.quietText)
+            }
+            .padding(.horizontal, 4)
+            Button(action, action: perform).buttonStyle(.wide(.main))
+        }
+        .padding(.horizontal, 20)
+    }
+}
+
+private struct SearchField: View {
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField("Search computers", text: $text)
+            .textRole(.body)
+            .autocorrectionDisabled()
+            .focused($isFocused)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 56)
+            .background(.quietFill, in: .capsule)
+            .padding(.horizontal, 20)
+            .onAppear { isFocused = true }
+    }
+}
+
+#if DEBUG
+    #Preview {
+        let app = AppModel(dependencies: .demo())
+        HomeView(app: app)
+            .environment(app)
+            .environment(AppLock(owner: FakeOwnerAuthenticator()))
+    }
+#endif

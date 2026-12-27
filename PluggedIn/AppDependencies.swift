@@ -16,6 +16,8 @@ struct AppDependencies {
     var sessions: SessionPool
     var reachability: any HostReachabilityChecking
     var savedCommands: SavedCommandStore
+
+    var status: HostStatusReader { HostStatusReader(connector: sessions) }
     var screenEngines: [any ScreenEngineProviding]
 
     static func forLaunch() -> AppDependencies {
@@ -46,10 +48,15 @@ struct AppDependencies {
     #if DEBUG
         /// Sample computers that answer without a network, for design work and UI tests.
         static func demo(hosts: [Host] = Host.samples) -> AppDependencies {
-            let connector = FakeHostConnector(handler: ManageDemo.respond)
+            let trust = InMemoryTrustStore(paired: hosts)
+            let connector = FakeHostConnector(
+                offline: [Host.asleep.id],
+                trust: trust,
+                handler: ManageDemo.respond
+            )
             return AppDependencies(
                 hosts: InMemoryHostRepository(hosts),
-                trust: InMemoryTrustStore(),
+                trust: trust,
                 credentials: InMemoryCredentialStore(),
                 owner: FakeOwnerAuthenticator(),
                 pairing: connector,

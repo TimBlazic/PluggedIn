@@ -19,7 +19,7 @@ struct PluggedInApp: App {
     var body: some Scene {
         WindowGroup {
             if lock.hasBeenUnlocked {
-                HostListView().environment(model)
+                HomeView(app: model).environment(model).environment(lock)
             } else {
                 LockView(lock: lock)
             }

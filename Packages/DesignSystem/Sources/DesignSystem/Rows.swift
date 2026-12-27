@@ -1,0 +1,76 @@
+import SwiftUI
+
+/// A name on the left and a value on the right.
+public struct ValueRow: View {
+    private let name: String
+    private let value: String?
+    private let opensMore: Bool
+
+    /// - Parameter opensMore: Shows a chevron. Put the row in a button or link.
+    public init(_ name: String, value: String? = nil, opensMore: Bool = false) {
+        self.name = name
+        self.value = value
+        self.opensMore = opensMore
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Text(name).foregroundStyle(.ink)
+            Spacer(minLength: 0)
+            if let value {
+                Text(value).foregroundStyle(.quietText).multilineTextAlignment(.trailing)
+            }
+            if opensMore {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.quietText)
+                    .accessibilityHidden(true)
+            }
+        }
+        .textRole(.body)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A text field in a capsule at the bottom of the screen.
+public struct BottomBar<Accessory: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding private var text: String
+    private let prompt: String
+    private let submit: () -> Void
+    private let accessory: Accessory
+
+    public init(
+        _ prompt: String,
+        text: Binding<String>,
+        submit: @escaping () -> Void,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
+        self.prompt = prompt
+        self.submit = submit
+        self.accessory = accessory()
+        _text = text
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(.quietText))
+                .textRole(.body)
+                .onSubmit(submit)
+            accessory
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 6)
+        .frame(minHeight: 56)
+        .background(colorScheme == .dark ? .quietFill : .page, in: .capsule)
+        .overlay {
+            Capsule().strokeBorder(colorScheme == .dark ? .white.opacity(0.08) : .black.opacity(0.07))
+        }
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.08), radius: 17, y: 10)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+    }
+}

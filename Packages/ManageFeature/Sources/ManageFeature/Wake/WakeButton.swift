@@ -1,14 +1,15 @@
+import DesignSystem
 import SwiftUI
 
-struct WakeSection: View {
+struct WakeButton: View {
     let model: WakeModel
 
     var body: some View {
-        Section {
-            Button("Wake", systemImage: "sun.max") { Task { await model.wake() } }
+        VStack(alignment: .leading, spacing: 10) {
+            Button("Wake") { Task { await model.wake() } }
+                .buttonStyle(.wide(.main))
                 .disabled(model.helper == nil || model.isBusy)
-        } footer: {
-            Text(footer)
+            Text(footer).textRole(.status).foregroundStyle(.quietText)
         }
     }
 
