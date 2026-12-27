@@ -273,7 +273,11 @@ private struct TransferBar: View {
             Button("Cancel", systemImage: "xmark", action: cancel).buttonStyle(.round(44))
         }
         .tint(.ink)
-        .padding(.horizontal, 24)
+        .padding(.leading, 20)
+        .padding(.trailing, 8)
         .padding(.vertical, 8)
+        .background(.quietFill, in: .rect(cornerRadius: 28))
+        .padding(.horizontal, 18)
+        .padding(.bottom, 8)
     }
 }
