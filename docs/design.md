@@ -1,0 +1,152 @@
+# Design
+
+Plain white or black pages, large type and a picture of each computer. Color appears only in status dots, in destructive text and on the computers' own screens.
+
+Sizes are in points on a 390 × 844 screen. On other sizes, keep the margins and let the content stretch. Vertical positions are measured from the top of the screen; use the safe area rather than fixed numbers.
+
+## Colors
+
+| Name | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| Page | `#FFFFFF` | `#000000` | Background of every screen |
+| Ink | `#000000` | `#FFFFFF` | Text, icons, fill of the main button |
+| On ink | `#FFFFFF` | `#000000` | Text on the main button |
+| Fill | `#F4F4F5` | `#1C1C1E` | Round buttons, text fields, command bubbles, key row |
+| Card | `#F4F4F5` | gradient | Computer cards on Home |
+| Secondary | `#6B6E74` | `#9A9DA4` | Status, values, hints |
+| Card secondary | `#6B6E74` | `#B4B7BD` | Status text on a card |
+| Summary secondary | `#85888E` | `#7C7F86` | Second line of the Home summary, large text only |
+| Line | `#EDEDEF` | `#232326` | Dividers |
+| Destructive | `#C4231C` | `#FF7B72` | "It's different" when fingerprints don't match |
+| On | `#1E9E55` | `#34C06E` | Status dot |
+| Busy | `#D97F00` | `#F2A33A` | Status dot |
+
+In dark mode a card has a soft light behind the picture, so dark machines stay visible: an elliptical gradient from `#4A4C52` to `#232428`, centered 66 from the left edge at half height, with radii of 130 × 110.
+
+There is no accent color, no glass and no wallpaper behind the interface.
+
+## Type
+
+San Francisco throughout, SF Mono for commands and fingerprints. Scale every size with Dynamic Type.
+
+| Role | Size | Weight | Tracking |
+| --- | --- | --- | --- |
+| Home summary | 42, line height 1.06 | Semibold | -1.9 |
+| Computer name on its page | 38 | Semibold | -1.5 |
+| Title when adding a computer | 34 | Semibold | -1.4 |
+| Confirmation title | 26 | Semibold | -0.9 |
+| File or process name | 22 | Medium | -0.55 |
+| Action in the power menu | 20 | Medium | -0.4 |
+| Computer name on a card | 19 | Semibold | -0.5 |
+| Title in a header | 18 | Semibold | -0.2 |
+| Body, values, buttons | 17 | Regular, buttons semibold | 0 |
+| Status on a card, field labels | 15 | Regular | 0 |
+| Label under a round button | 14 | Regular | 0 |
+| Command | 14 mono | Medium | 0 |
+| Terminal output | 13 mono, line height 1.6 | Regular | 0 |
+
+## Shared parts
+
+- **Margins:** 20 for headers, cards and bottom bars. 24 for text and rows.
+- **Round button:** 46 across, Fill, 22 icon with a thin stroke.
+- **Main button:** capsule, 56 to 58 high, Ink with On ink text. At most one per screen.
+- **Second button:** the same capsule in Fill, 10 below the main one.
+- **Header:** back button on the left, a 40 wide picture and the title in the center, one action on the right.
+- **Bottom bar:** capsule, 56 high, 30 from the bottom, placeholder text inset by 22. Light: Page with a 1 pt outline at 7% black and a shadow at 8% black, 34 blur, 10 down. Dark: Fill with a 1 pt outline at 8% white.
+- **Sheet:** 8 from the screen edges, corner radius 38, over a 45% black dim. Page color in light mode, Fill in dark mode.
+- **Row:** 54 high for health, 66 for files and processes.
+- **Status dot:** 8 across, 7 before the text. Filled for on and busy, a 1.5 outline for asleep.
+
+Every touch target is at least 44 × 44. The status is always written out, never shown by color alone.
+
+## Home
+
+1. "Plugged In" on the left, search and add on the right.
+2. The summary, 30 below: "5 computers on", then "1 asleep" in Summary secondary.
+3. Main button, 26 below: "Continue on Mac mini". It opens the screen of the computer used last.
+4. All computers in **one list**, 26 below, 8 apart.
+
+A card is 100 high with corner radius 28. It holds the picture (100 wide, 14 from the left), then 14 of space, the name with the status 4 below it, and a chevron 20 from the right.
+
+| State | Dot | Text | Right side |
+| --- | --- | --- | --- |
+| On | Green | "On", laptops add "battery 64%" | Chevron |
+| Busy | Orange | "Busy" and why: "processor 92%" | Chevron |
+| Asleep | Outline | "Asleep" | "Wake" button, 44 high, Page color |
+| Waking | Outline | "Waking up" | "Wake" button |
+
+Computers that are asleep come last in the same list. There is no separate section and no live preview.
+
+## One computer
+
+- Back and more buttons at the top.
+- Picture, 244 wide, centered, starting 88 from the top.
+- Name at 298, left aligned. Status dot and "On for 12 days" 6 below.
+- Four actions at 394, spread across the width: Screen, Terminal, Files, Power. Each is a 64 circle with its label 8 below. Screen uses Ink, the others Fill.
+- Rows from 508: Processor, Memory, Storage with their values in Secondary, then Processes with a chevron.
+- Bottom bar: "Run on Mac mini" with a 44 round send button in Ink.
+
+Power opens a sheet with Lock, Sleep, Restart and Shut down, 60 high each. Every one asks first, says what may go wrong and repeats its verb on the button.
+
+## Live screen
+
+- Header with a rotate button on the right.
+- The computer's screen fills the full width from 130 down.
+- The empty area below it is the trackpad. "Slide here to move the pointer" fades after the first touch.
+- Key row in Fill, 52 high, 100 from the bottom: esc, tab, ctrl, opt, cmd.
+- At the bottom: Keyboard as the main button, then paste and switch display, 58 each, 10 apart.
+
+Sideways, the computer's screen is centered on black. A vertical toolbar (`#1C1C1E`, corner radius 30, buttons of 50) sits on the right: leave, keyboard, paste, switch display.
+
+## Terminal
+
+- Each command is a bubble on the right: Fill, corner radius 22, padding 11 × 17. Its output is plain text below, 26 before the next command.
+- The header button switches to a normal full terminal.
+- Suggested commands sit above the bottom bar as capsules, 44 high.
+
+## Files and processes
+
+- Rows from 128 with the name on the left and the size, item count or processor use on the right. No icons and no dividers.
+- Tapping a process replaces its number with a "Quit" button.
+- The bottom bar searches. Files has an upload button in the header.
+
+## Adding a computer
+
+The computer shows the code and the iPhone scans it. The first screen has to make that obvious.
+
+1. **"Start on the computer you want to add":** a drawing of a computer with the code on its screen, three numbered steps, "Open the camera" and "Type an address instead".
+2. **"Point your iPhone at the computer":** camera view, 440 high, corner radius 38, with white corner marks.
+3. **"Enter the password for Studio PC":** one field, 58 high, corner radius 20. Say that the password is used once and then forgotten.
+4. **Done:** the picture at 330 wide, the name at 40 and "Ready to use".
+
+Typing an address asks for the address and user name, then shows the fingerprint in 27 pt mono, three groups per line, with "Same on both" and "It's different".
+
+## Pictures of computers
+
+They are in `PluggedIn/Assets.xcassets/Machines`, used as `Image("Machines/mac-mini")`. We made them for this app. They carry no logos and share its license.
+
+| Asset | Shows |
+| --- | --- |
+| `mac-mini` | Mac mini |
+| `macbook` | MacBook |
+| `imac`, `imac-asleep` | iMac, with its screen on or off |
+| `laptop` | Windows or Linux laptop |
+| `desktop` | Windows or Linux desktop |
+| `server` | Linux server |
+
+Each is 880 × 712 pixels with a transparent background, and the same file works in light and dark mode. Hide them from VoiceOver, because the name is always next to them.
+
+## Symbols
+
+| Action | SF Symbol |
+| --- | --- |
+| Search, add, back, open, more, close | `magnifyingglass`, `plus`, `chevron.left`, `chevron.right`, `ellipsis`, `xmark` |
+| Screen, terminal, files, power | `display`, `terminal`, `folder`, `power` |
+| Keyboard, paste, switch display, rotate | `keyboard`, `doc.on.clipboard`, `rectangle.on.rectangle`, `rotate.right` |
+| Lock, sleep, restart | `lock`, `moon`, `arrow.clockwise` |
+| Send, full terminal | `arrow.up`, `arrow.up.left.and.arrow.down.right` |
+
+## Not decided yet
+
+- **Which picture a computer gets.** `Host` knows the platform but not the kind of machine. It needs a new property, filled in during setup and changeable by the owner. Until then use `mac-mini`, `desktop` and `server` for macOS, Windows and Linux.
+- **Screens not drawn:** Home without computers, a computer that can't be reached, search results, and browsing inside a folder.

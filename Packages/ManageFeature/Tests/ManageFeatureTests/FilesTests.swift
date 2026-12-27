@@ -1,0 +1,227 @@
+import Foundation
+import PluggedInCore
+import Testing
+import UIKit
+
+@testable import ManageFeature
+
+/// Passes everything to a real in-memory system, except what a test replaces.
+private struct FileSystemStub: RemoteFileSystem {
+    var base = InMemoryFileSystem()
+    var onUpload: @Sendable () async throws -> Void = {}
+
+    func homeDirectory() async throws -> RemotePath { await base.homeDirectory() }
+    func contents(of folder: RemotePath) async throws -> [RemoteFile] { try await base.contents(of: folder) }
+    func read(_ file: RemotePath, maximumBytes: Int) async throws -> Data {
+        try await base.read(file, maximumBytes: maximumBytes)
+    }
+    func download(_ file: RemotePath, to url: URL, progress: @escaping TransferProgress) async throws {
+        try await base.download(file, to: url, progress: progress)
+    }
+    func upload(_ source: URL, to path: RemotePath, progress: @escaping TransferProgress) async throws {
+        try await base.upload(source, to: path, progress: progress)
+        try await onUpload()
+    }
+    func createFolder(at path: RemotePath) async throws { try await base.createFolder(at: path) }
+    func move(_ source: RemotePath, to path: RemotePath) async throws {
+        try await base.move(source, to: path)
+    }
+    func delete(_ file: RemoteFile) async throws { try await base.delete(file) }
+    func close() async {}
+}
+
+private struct FileConnector: HostConnecting {
+    let files: any RemoteFileSystem
+
+    func connect(to host: Host) async throws -> any HostSession { Session(files: files) }
+
+    struct Session: HostSession {
+        let files: any RemoteFileSystem
+        func run(_ command: RemoteCommand) async throws -> CommandResult { throw NotAvailableError() }
+        func openShell(size: TerminalSize) async throws -> any ShellChannel { throw NotAvailableError() }
+        func openTunnel(to port: NetworkPort) async throws -> any Tunnel { throw NotAvailableError() }
+        func openFiles() async throws -> any RemoteFileSystem { files }
+        func waitUntilClosed() async {}
+        func close() async { Issue.record("A feature must not close the shared session") }
+    }
+}
+
+struct FileNamesTests {
+    @Test(arguments: [
+        ("report.pdf", "report.pdf"),
+        ("../../Library/x", "_.._Library_x"),
+        (#"C:\Windows\a.txt"#, "C__Windows_a.txt"),
+        (".profile", "profile"),
+        ("..", "Download"),
+        ("\u{0}\u{1b}\n", "Download"),
+        ("photo\u{202E}gpj.exe", "photogpj.exe"),
+        ("Žiga šola.txt", "Žiga šola.txt"),
+    ])
+    func makesSafeLocalNames(_ name: String, _ expected: String) {
+        #expect(FileNames.local(from: name) == expected)
+    }
+
+    @Test func shortensAndKeepsTheExtension() {
+        let name = FileNames.local(from: String(repeating: "š", count: 5000) + ".pdf")
+        #expect(name.utf8.count <= 200)
+        #expect(name.hasSuffix("š.pdf"))
+    }
+
+    @Test func checksTypedNames() throws {
+        let folder = try #require(RemotePath("/home/demo"))
+        #expect(try FileNames.path(for: "a:b", in: folder, on: .linux).description == "/home/demo/a:b")
+        for name in ["a:b", #"a\b"#, "a/b", "..", ""] {
+            #expect(throws: ManageError.self) { try FileNames.path(for: name, in: folder, on: .windows) }
+        }
+    }
+}
+
+struct FilePreviewTests {
+    private func preview(_ bytes: Data) throws -> (String, Bool) {
+        guard case .text(let text, let isCut) = try FilePreview.text(from: bytes) else { return ("", false) }
+        return (text, isCut)
+    }
+
+    @Test func cutsBetweenCharacters() throws {
+        let (text, isCut) = try preview(Data(("a" + String(repeating: "š", count: 40_000)).utf8))
+        #expect(isCut)
+        #expect(text.hasSuffix("š"))
+        #expect(!text.contains("\u{FFFD}"))
+    }
+
+    @Test func readsOtherEncodings() throws {
+        #expect(try preview(Data([0xFF, 0xFE, 0x61, 0x00])).0 == "a")
+        #expect(try preview(Data([0x63, 0x61, 0x66, 0xE9])).0 == "café")
+    }
+
+    @Test func refusesBinaryFiles() {
+        #expect(throws: ManageError.self) { try FilePreview.text(from: Data([0x7F, 0x45, 0x00, 0x01])) }
+    }
+
+    @Test func refusesABrokenPictureAndALargeOne() async throws {
+        let files = InMemoryFileSystem(files: ["a.png": "not a picture"])
+        let path = try #require(RemotePath("/Users/demo/a.png"))
+        await #expect(throws: ManageError.self) { try await FilePreview.load(path, size: 13, from: files) }
+        await #expect(throws: ManageError.self) {
+            try await FilePreview.load(path, size: 1 << 40, from: files)
+        }
+    }
+}
+
+struct FileTransferTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+
+    private func source() throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "new.txt")
+        try Data("new".utf8).write(to: url)
+        return url
+    }
+
+    @Test func keepsADownloadUntilItIsDiscarded() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = try #require(RemotePath("/Users/demo/notes.txt"))
+        let file = try await FileTransfer.download(
+            RemoteFile(path: path, kind: .file),
+            from: InMemoryFileSystem(),
+            into: folder
+        ) { _, _ in }
+        #expect(try String(contentsOf: file.url, encoding: .utf8) == "Hello")
+        file.discard()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func removesTheFolderOfAFailedDownload() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = try #require(RemotePath("/Users/demo/missing.txt"))
+        await #expect(throws: RemoteFileError.notFound) {
+            try await FileTransfer.download(
+                RemoteFile(path: path, kind: .file),
+                from: InMemoryFileSystem(),
+                into: folder
+            ) { _, _ in }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func neverReplacesAnExistingFile() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = InMemoryFileSystem()
+        let path = try #require(RemotePath("/Users/demo/notes.txt"))
+        await #expect(throws: RemoteFileError.alreadyExists) {
+            try await FileTransfer.upload(source(), to: path, on: files) { _, _ in }
+        }
+        #expect(try await files.read(path, maximumBytes: 10) == Data("Hello".utf8))
+        #expect(try await files.contents(of: #require(path.parent)).count == 1)
+    }
+
+    @Test func cleansUpACancelledUpload() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let base = InMemoryFileSystem()
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let files = FileSystemStub(base: base) {
+            signal.yield()
+            try await Task.sleep(for: .seconds(60))
+        }
+        let path = try #require(RemotePath("/Users/demo/new.txt"))
+        let source = try source()
+        let upload = Task { try await FileTransfer.upload(source, to: path, on: files) { _, _ in } }
+        for await _ in started { break }
+        upload.cancel()
+        await #expect(throws: CancellationError.self) { try await upload.value }
+        #expect(try await base.contents(of: #require(path.parent)).map(\.path.name) == ["notes.txt"])
+    }
+}
+
+@MainActor
+struct FilesModelTests {
+    private func model(_ files: any RemoteFileSystem) -> FilesModel {
+        FilesModel(runner: HostRunner(host: .mac, connector: FileConnector(files: files)))
+    }
+
+    @Test func browsesAndChanges() async throws {
+        let model = model(InMemoryFileSystem(files: ["b.txt": "", ".hidden": "", "a.txt": ""]))
+        await model.start()
+        #expect(model.visible.map(\.path.name) == ["a.txt", "b.txt"])
+        await model.createFolder(named: "z")
+        #expect(model.visible.map(\.path.name) == ["z", "a.txt", "b.txt"])
+        await model.rename(model.visible[1], to: "c.txt")
+        #expect(model.visible.map(\.path.name) == ["z", "b.txt", "c.txt"])
+        await model.delete(model.visible[1])
+        model.showsHidden = true
+        #expect(model.visible.map(\.path.name) == ["z", ".hidden", "c.txt"])
+        #expect(model.notice == nil)
+    }
+
+    @Test func refusesNamesThatLeadElsewhere() async {
+        let model = model(InMemoryFileSystem())
+        await model.start()
+        await model.createFolder(named: "../x")
+        #expect(model.notice != nil)
+        #expect(model.visible.count == 1)
+    }
+
+    @Test func keepsTheFolderWhenAnotherOneFails() async throws {
+        let model = model(InMemoryFileSystem())
+        await model.start()
+        await model.show(RemotePath("/nowhere"))
+        #expect(model.folder?.name == "demo")
+        #expect(model.notice != nil)
+        #expect(model.problem == nil)
+    }
+
+    @Test func leavingEndsATransferQuietly() async throws {
+        let files = FileSystemStub { try await Task.sleep(for: .seconds(60)) }
+        let source = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let model = model(files)
+        await model.start()
+        model.upload(source)
+        #expect(model.transfer != nil)
+        try await Task.sleep(for: .milliseconds(50))
+        model.close()
+        while model.transfer != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.notice == nil)
+    }
+}

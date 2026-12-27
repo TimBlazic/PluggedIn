@@ -71,5 +71,7 @@
         public func authenticate(reason: String) async throws {
             if let error { throw error }
         }
+
+        public func lock() {}
     }
 #endif
