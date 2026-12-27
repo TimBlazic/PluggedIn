@@ -51,7 +51,10 @@ struct LogoPage<Content: View>: View {
                 .fill(.ink, style: FillStyle(eoFill: true))
                 .frame(width: Self.diameter, height: Self.diameter)
                 .position(x: proxy.size.width / 2, y: height * 390 / 844)
-                .accessibilityHidden(true)
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: "Plugged In"))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("logo")
             content
                 .frame(maxWidth: .infinity)
                 .padding(.top, height * 499 / 844)

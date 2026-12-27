@@ -195,7 +195,8 @@ The launch screen iOS shows first is a plain Page color, so the splash begins wi
 - **Touch:** a tap skips to Home once the app is unlocked.
 - **Drawing:** scale the shapes themselves, not a picture of them, so the edges stay sharp.
 - **Reduce Motion:** the logo is shown with its slots turned, then fades into Home in 0.3 s.
-- **VoiceOver:** hide the animation and move focus to Home when it ends.
+- **VoiceOver:** the logo is read as "Plugged In", and focus moves to Home when the animation ends.
+- **Start:** the animation waits until the app has finished loading, for at most half a second, so its beginning is never skipped.
 
 ## Symbols
 

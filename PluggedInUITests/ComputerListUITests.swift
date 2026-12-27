@@ -4,9 +4,7 @@ nonisolated final class ComputerListUITests: XCTestCase {
     @MainActor
     func testAddsAndDeletesAComputer() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-demo"]
-        app.launch()
+        let app = launch()
 
         app.buttons["Add computer"].tap()
         app.buttons["Type an address instead"].tap()
@@ -41,9 +39,7 @@ nonisolated final class ComputerListUITests: XCTestCase {
 
     @MainActor
     func testAnOpenFormStillWorksAfterReturningToTheApp() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-demo"]
-        app.launch()
+        let app = launch()
         app.buttons["Add computer"].tap()
 
         XCUIDevice.shared.press(.home)
@@ -54,6 +50,16 @@ nonisolated final class ComputerListUITests: XCTestCase {
         XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 5))
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
+    }
+
+    /// Returns once the opening animation is over, because a tap during it only skips it.
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        XCTAssertTrue(app.images["logo"].waitForNonExistence(timeout: 10))
+        return app
     }
 
     @MainActor
