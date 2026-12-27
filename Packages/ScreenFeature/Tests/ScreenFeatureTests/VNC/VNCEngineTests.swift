@@ -1,5 +1,6 @@
 import Foundation
 import PluggedInCore
+import Synchronization
 import Testing
 
 @testable import ScreenFeature
@@ -41,7 +42,7 @@ struct VNCEngineTests {
             try await peer.welcome(width: 2, height: 2)
             try await peer.update(WireRect.raw(0, 0, 2, 2, pixel: red))
             try await peer.update(WireRect.header(0, 0, 3, 1, encoding: -223))
-            _ = try await peer.read(20)
+            _ = try await peer.read(10)
             #expect(
                 try await peer.read(10)
                     == RFBMessage.updateRequest(for: .init(width: 3, height: 1), incremental: false)
@@ -61,6 +62,65 @@ struct VNCEngineTests {
         guard case .updated(let same, _) = await events.next() else { throw Unexpected() }
         #expect(same.surface === frame.surface)
         #expect(frame.pixel(2, 0) == .red)
+        await engine.stop()
+        await server.close()
+    }
+
+    /// Macs remember only that a request came, and forget it when they finish sending an update.
+    @Test func keepsShowingAChangingScreenOverASlowConnection() async throws {
+        let count = 20
+        let (engine, server) = try await connect(VNCEngine(reminderInterval: .seconds(100))) { peer in
+            try await peer.welcome(width: 64, height: 64)
+            let request = PendingRequest()
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    while true {
+                        _ = try await peer.read(10)
+                        request.isPending.withLock { $0 = true }
+                    }
+                }
+                for shade in 1...count {
+                    while !request.isPending.withLock(\.self) { try await Task.sleep(for: .milliseconds(1)) }
+                    let pixel = [UInt8](repeating: UInt8(shade), count: 4)
+                    let update = [0, 0, 0, 1] + WireRect.raw(0, 0, 64, 64, pixel: pixel)
+                    for start in stride(from: 0, to: update.count, by: 4096) {
+                        try await Task.sleep(for: .milliseconds(3))
+                        let end = min(start + 4096, update.count)
+                        if end == update.count { request.isPending.withLock { $0 = false } }
+                        try await peer.write(Array(update[start..<end]))
+                    }
+                }
+                try await group.waitForAll()
+            }
+        }
+        var events = engine.events.makeAsyncIterator()
+        for _ in 1...count {
+            switch await events.next() {
+            case .resized, .updated: break
+            default: throw Unexpected()
+            }
+        }
+        await engine.stop()
+        await server.close()
+    }
+
+    @Test func asksAgainWhenARequestGotLost() async throws {
+        let (engine, server) = try await connect(
+            VNCEngine(reminderInterval: .milliseconds(50))
+        ) { [red, blue] peer in
+            try await peer.welcome(width: 2, height: 2)
+            try await peer.update(WireRect.raw(0, 0, 2, 2, pixel: red))
+            _ = try await peer.read(10)
+            #expect(
+                try await peer.read(10)
+                    == RFBMessage.updateRequest(for: .init(width: 2, height: 2), incremental: true)
+            )
+            try await peer.update(WireRect.raw(0, 0, 2, 2, pixel: blue))
+            try await peer.waitForClient()
+        }
+        var events = engine.events.makeAsyncIterator()
+        guard case .resized = await events.next() else { throw Unexpected() }
+        guard case .updated = await events.next() else { throw Unexpected() }
         await engine.stop()
         await server.close()
     }
@@ -150,7 +210,8 @@ struct VNCEngineTests {
     @Test func logsInWithAPassword() async throws {
         let challenge = [UInt8](0..<16)
         let expected = try VNCLogin.passwordResponse(challenge: challenge, password: Secret("secret"))
-        let (engine, server) = try await connect(ScreenCredential(password: Secret("secret"))) { peer in
+        let (engine, server) = try await connect(credential: ScreenCredential(password: Secret("secret"))) {
+            peer in
             try await peer.write(Array("RFB 003.008\n".utf8))
             #expect(try await peer.read(12) == Array("RFB 003.008\n".utf8))
             try await peer.write([3, 16, 1, 2])
@@ -179,7 +240,7 @@ struct VNCEngineTests {
 
     @Test func reportsAWrongPassword() async throws {
         await #expect(throws: ScreenError.authenticationFailed) {
-            _ = try await connect(ScreenCredential(password: Secret("wrong"))) { peer in
+            _ = try await connect(credential: ScreenCredential(password: Secret("wrong"))) { peer in
                 try await peer.write(Array("RFB 003.008\n".utf8))
                 _ = try await peer.read(12)
                 try await peer.write([1, 2])
@@ -196,7 +257,7 @@ struct VNCEngineTests {
     @Test func neverUsesAnAccountPasswordForTheClassicLogin() async throws {
         let account = ScreenCredential(username: "ana", password: Secret("account"))
         await #expect(throws: ScreenError.authenticationFailed) {
-            _ = try await connect(account) { peer in
+            _ = try await connect(credential: account) { peer in
                 try await peer.write(Array("RFB 003.008\n".utf8))
                 _ = try await peer.read(12)
                 try await peer.write([1, 2])
@@ -355,11 +416,11 @@ struct VNCEngineTests {
     }
 
     private func connect(
-        _ credential: ScreenCredential? = nil,
+        _ engine: VNCEngine = VNCEngine(loginTimeout: .seconds(10)),
+        credential: ScreenCredential? = nil,
         script: @escaping FakeRFBServer.Script
     ) async throws -> (VNCEngine, FakeRFBServer) {
         let server = FakeRFBServer(script)
-        let engine = VNCEngine(loginTimeout: .seconds(10))
         try await engine.start(over: server, credential: credential ?? noPassword)
         return (engine, server)
     }
@@ -372,4 +433,8 @@ struct VNCEngineTests {
         }
         return error
     }
+}
+
+private final class PendingRequest: Sendable {
+    let isPending = Mutex(true)
 }
