@@ -16,6 +16,23 @@ struct VNCLoginTests {
         """
     )
 
+    /// The 4096-bit prime of RFC 5054, which macOS 27 sends with generator 5.
+    private let longPrime = bytes(
+        """
+        FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD\
+        EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED\
+        EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F\
+        83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B\
+        E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA0510\
+        15728E5A8AAAC42DAD33170D04507A33A85521ABDF1CBA64ECFB850458DBEF0A8AEA71575D060C7DB3970F85A6E1E4C7\
+        ABF5AE8CDB0933D71E8C94E04A25619DCEE3D2261AD2EE6BF12FFA06D98A0864D87602733EC86A64521F2B18177B200C\
+        BBE117577A615D6C770988C0BAD946E208E24FA074E5AB3143DB5BFCE0FD108E4B82D120A92108011A723C12A787E6D7\
+        88719A10BDBA5B2699C327186AF4E23C1A946834B6150BDA2583E9CA2AD44CE8DBBBC2DB04DE8EF92E8EFC141FBECAA6\
+        287C59474E6BC05D99B2964FA090C3A2233BA186515BE7ED1F612970CEE2D7AFB81BDD762170481CD0069127D5B05AA9\
+        93B4EA988D8FDDC186FFB7DC90A6C08F4DF435C934063199FFFFFFFFFFFFFFFF
+        """
+    )
+
     /// The expected value comes from Python's `pow`.
     @Test func raisesToAPowerLikeAnIndependentImplementation() throws {
         let base = bytes(
@@ -64,18 +81,21 @@ struct VNCLoginTests {
     }
 
     /// Plays the Mac's part of the login and reads the credentials back.
-    @Test func macCanReadTheLogin() throws {
+    @Test(arguments: [false, true])
+    func macCanReadTheLogin(isLong: Bool) throws {
+        let prime = isLong ? longPrime : prime
+        let generator: [UInt8] = isLong ? [0, 5] : [0, 2]
         let group = try #require(ModularExponentiation(modulus: prime))
-        let macKey = [UInt8](repeating: 0x5A, count: 128)
-        let macPublicKey = try #require(group.power([0, 2], macKey))
+        let macKey = [UInt8](repeating: 0x5A, count: 64)
+        let macPublicKey = try #require(group.power(generator, macKey))
         let response = try VNCLogin.macResponse(
-            to: VNCLogin.MacChallenge(generator: [0, 2], prime: prime, publicKey: macPublicKey),
+            to: VNCLogin.MacChallenge(generator: generator, prime: prime, publicKey: macPublicKey),
             username: "ana",
             password: Secret("pässword")
         )
 
-        #expect(response.count == 256)
-        let shared = try #require(group.power(Array(response.suffix(128)), macKey))
+        #expect(response.count == 128 + prime.count)
+        let shared = try #require(group.power(Array(response.suffix(prime.count)), macKey))
         let login = try decryptAES(Array(response.prefix(128)), key: Array(Insecure.MD5.hash(data: shared)))
         #expect(Array(login.prefix(4)) == Array("ana".utf8) + [0])
         #expect(Array(login[64..<74]) == Array("pässword".utf8) + [0])

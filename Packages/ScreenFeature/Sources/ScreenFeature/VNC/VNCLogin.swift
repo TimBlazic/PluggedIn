@@ -18,12 +18,17 @@ enum VNCLogin {
 
     /// What a Mac sends to start its account login.
     struct MacChallenge {
-        static let keyLengths = 128...256
+        /// In bytes. macOS 27 uses 512.
+        static let keyLengths = 128...1024
 
         var generator: [UInt8]
         var prime: [UInt8]
         var publicKey: [UInt8]
     }
+
+    /// Longer than the standards ask for with an 8192-bit prime. Matching the prime's length would only make
+    /// the login slow.
+    private static let privateKeyLength = 64
 
     /// Encrypts the account name and password with a key agreed through Diffie-Hellman, followed by our half
     /// of that agreement.
@@ -39,7 +44,7 @@ enum VNCLogin {
             isPublicKey(challenge.publicKey, below: challenge.prime)
         else { throw .malformed }
 
-        let privateKey = privateKey ?? randomBytes(length)
+        let privateKey = privateKey ?? randomBytes(privateKeyLength)
         guard let ourPublicKey = group.power(challenge.generator, privateKey),
             isPublicKey(ourPublicKey, below: challenge.prime),
             let sharedSecret = group.power(challenge.publicKey, privateKey)
