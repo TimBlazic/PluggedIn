@@ -31,6 +31,17 @@ struct CommandsTests {
         #expect(try await store.commands(for: Host.linux.id).count == 1)
     }
 
+    @Test func leavesAFileOfAnOlderVersionOutOfBackups() async throws {
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{}".utf8).write(to: file)
+        _ = SavedCommandStore(fileURL: file)
+        let saved = URL(filePath: file.path)
+        #expect(try saved.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+    }
+
     @Test func neverOverwritesADamagedFile() async throws {
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
