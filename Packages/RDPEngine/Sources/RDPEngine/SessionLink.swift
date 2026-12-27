@@ -29,7 +29,7 @@
         ///
         /// - Throws: `ScreenError.authenticationFailed` if the credential can't be used for RDP.
         func makeSession(
-            port: UInt16,
+            socket: Int32,
             size: ScreenSize,
             credential: ScreenCredential
         ) throws(ScreenError) -> OpaquePointer {
@@ -43,7 +43,7 @@
                 password.withCString { password in
                     withOptionalCString(domain) { domain in
                         var options = RDPOptions(
-                            port: port,
+                            socket: socket,
                             width: UInt32(clamping: size.width),
                             height: UInt32(clamping: size.height),
                             username: user,

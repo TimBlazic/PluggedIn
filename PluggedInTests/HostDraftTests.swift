@@ -24,10 +24,13 @@ struct HostDraftTests {
     }
 
     @Test func choosingWindowsSuggestsRDP() {
-        var draft = HostDraft()
-        draft.machine = .macBook
+        var host = Host.samples[0]
+        host.machine = .macBook
+        host.chosenMachine = .nas
+        var draft = HostDraft(host)
         draft.platform = .windows
-        #expect(draft.machine == nil)
+        #expect(draft.host?.machine == nil)
+        #expect(draft.host?.chosenMachine == .nas)
         #expect(draft.screenKind == .rdp)
         #expect(draft.screenPort == "3389")
     }

@@ -56,11 +56,12 @@
             }
             defer { timeout.cancel() }
 
-            let port = tunnel.localPort.rawValue
             let result = await withTaskCancellationHandler {
                 await withCheckedContinuation { (started: CheckedContinuation<ScreenError?, Never>) in
                     let thread = Thread {
-                        self.runSession(port: port, credential: credential) { started.resume(returning: $0) }
+                        self.runSession(over: tunnel, credential: credential) {
+                            started.resume(returning: $0)
+                        }
                     }
                     thread.name = "RDP session"
                     thread.stackSize = 1 << 20
@@ -125,7 +126,7 @@
         // MARK: - On the session's thread
 
         private func runSession(
-            port: UInt16,
+            over tunnel: any Tunnel,
             credential: ScreenCredential,
             started: @escaping (ScreenError?) -> Void
         ) {
@@ -138,9 +139,21 @@
                     return SessionLink.Pending(input: state.input, shouldStop: state.isStopping)
                 }
             }
+            let bridge: SocketBridge
+            do {
+                bridge = try SocketBridge(to: tunnel)
+            } catch {
+                finish(with: .connectionLost, started: started)
+                return
+            }
+            defer { bridge.close() }
             let session: OpaquePointer
             do {
-                session = try link.makeSession(port: port, size: desktopSize, credential: credential)
+                session = try link.makeSession(
+                    socket: bridge.engineSocket,
+                    size: desktopSize,
+                    credential: credential
+                )
             } catch {
                 finish(with: error, started: started)
                 return

@@ -117,7 +117,7 @@ struct FilesScreen: View {
                 Button {
                     open(file)
                 } label: {
-                    FileRow(file: file)
+                    FileRow(file: file, thumbnails: model.thumbnails)
                 }
                 .buttonStyle(.plain)
                 .disabled(file.kind == .other)
@@ -182,9 +182,11 @@ struct FilesScreen: View {
 
 private struct FileRow: View {
     let file: RemoteFile
+    let thumbnails: Thumbnails
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            FileIcon(file: file, thumbnails: thumbnails)
             Text(verbatim: DisplayText.line(file.path.name))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
@@ -196,12 +198,13 @@ private struct FileRow: View {
         .frame(minHeight: 66)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(file.kind == .folder ? "Folder" : "")
     }
 
     private var value: String {
         switch file.kind {
         case .file: file.size?.formatted(.byteCount(style: .file)) ?? ""
-        case .folder: "Folder"
+        case .folder: ""
         case .link: "Link"
         case .other: "Special file"
         }

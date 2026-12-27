@@ -12,6 +12,7 @@ public enum TextRole: CaseIterable, Sendable {
     case header
     case body
     case button
+    case pictureName
     case status
     case caption
 
@@ -26,6 +27,7 @@ public enum TextRole: CaseIterable, Sendable {
         case .cardName: 19
         case .header: 18
         case .body, .button: 17
+        case .pictureName: 16
         case .status: 15
         case .caption: 14
         }
@@ -34,7 +36,7 @@ public enum TextRole: CaseIterable, Sendable {
     var weight: Font.Weight {
         switch self {
         case .summary, .computerName, .stepTitle, .question, .cardName, .header, .button: .semibold
-        case .rowName, .menuAction: .medium
+        case .rowName, .menuAction, .pictureName: .medium
         case .body, .status, .caption: .regular
         }
     }
@@ -49,7 +51,7 @@ public enum TextRole: CaseIterable, Sendable {
         case .menuAction: -0.4
         case .cardName: -0.5
         case .header: -0.2
-        case .body, .button, .status, .caption: 0
+        case .body, .button, .pictureName, .status, .caption: 0
         }
     }
 
@@ -61,6 +63,7 @@ public enum TextRole: CaseIterable, Sendable {
         case .rowName, .menuAction: .title2
         case .cardName, .header: .title3
         case .body, .button: .body
+        case .pictureName: .callout
         case .status: .subheadline
         case .caption: .footnote
         }

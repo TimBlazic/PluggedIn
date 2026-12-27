@@ -290,3 +290,21 @@ private final class TestSessionHandler: ChannelInboundHandler {
         channel.writeAndFlush(SSHChannelData(type: type, data: .byteBuffer(bytes)), promise: nil)
     }
 }
+
+/// Lets the server treat an SSH channel like a plain connection.
+private final class TunnelDataCodec: ChannelDuplexHandler {
+    typealias InboundIn = SSHChannelData
+    typealias InboundOut = ByteBuffer
+    typealias OutboundIn = ByteBuffer
+    typealias OutboundOut = SSHChannelData
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        guard case .byteBuffer(let bytes) = unwrapInboundIn(data).data else { return }
+        context.fireChannelRead(wrapInboundOut(bytes))
+    }
+
+    func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
+        let message = SSHChannelData(type: .channel, data: .byteBuffer(unwrapOutboundIn(data)))
+        context.write(wrapOutboundOut(message), promise: promise)
+    }
+}

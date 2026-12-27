@@ -6,6 +6,7 @@ struct HostEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HostDraft
     @State private var hasSavingFailed = false
+    @State private var isChoosingPicture = false
     private let host: Host
 
     init(host: Host) {
@@ -17,6 +18,14 @@ struct HostEditorView: View {
         NavigationStack {
             Form {
                 HostFields(draft: $draft)
+                Section {
+                    Button {
+                        isChoosingPicture = true
+                    } label: {
+                        LabeledContent("Picture", value: draft.chosenMachine?.name ?? "Automatic")
+                    }
+                    .foregroundStyle(.ink)
+                }
                 WakeFields(draft: $draft, helpers: model.hosts.filter { $0.id != host.id })
             }
             .navigationTitle("Edit computer")
@@ -29,6 +38,12 @@ struct HostEditorView: View {
                     Button("Save") { Task { await save() } }
                         .disabled(draft.host == nil)
                 }
+            }
+            .sheet(isPresented: $isChoosingPicture) {
+                // The picture is saved at once, so the draft has to know it too.
+                draft.chosenMachine = model.hosts.first { $0.id == host.id }?.chosenMachine
+            } content: {
+                PicturePicker(hostID: host.id)
             }
             .alert("Couldn't save the computer", isPresented: $hasSavingFailed) {}
         }
@@ -60,10 +75,6 @@ struct HostFields: View {
             portField("SSH port", text: $draft.port)
             Picker("System", selection: $draft.platform) {
                 ForEach(HostPlatform.allCases, id: \.self) { Text($0.name) }
-            }
-            Picker("Looks like", selection: $draft.machine) {
-                if draft.machine == nil { Text("Find out").tag(MachineKind?.none) }
-                ForEach(draft.platform.machineKinds, id: \.self) { Text($0.name).tag(MachineKind?.some($0)) }
             }
         } footer: {
             Text("Use the computer's Tailscale name or address.")

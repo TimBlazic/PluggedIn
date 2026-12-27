@@ -20,8 +20,8 @@ struct HostDraft: Equatable {
             machine = nil
         }
     }
-    /// `nil` lets pairing find out.
-    var machine: MachineKind?
+    private var machine: MachineKind?
+    var chosenMachine: MachineKind?
     var screenKind = Self.usualScreen(for: .macOS) {
         didSet {
             guard screenKind != oldValue else { return }
@@ -45,6 +45,7 @@ struct HostDraft: Equatable {
         username = host.username
         platform = host.platform
         machine = host.machine
+        chosenMachine = host.chosenMachine
         switch host.screen {
         case .vnc: screenKind = .vnc
         case .rdp: screenKind = .rdp
@@ -82,6 +83,7 @@ struct HostDraft: Equatable {
             username: username,
             platform: platform,
             machine: machine,
+            chosenMachine: chosenMachine,
             screen: screen,
             wake: wake
         )

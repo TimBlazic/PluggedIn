@@ -37,7 +37,7 @@ struct FakesTests {
     @Test func screenEngineDeliversAFrameAndEnds() async throws {
         let engine = FakeScreenEngine(size: ScreenSize(width: 4, height: 2))
         try await engine.start(
-            over: FakeTunnel(localPort: .vnc),
+            over: FakeTunnel(),
             credential: ScreenCredential(password: Secret(""))
         )
         await engine.send(.text("hi"))

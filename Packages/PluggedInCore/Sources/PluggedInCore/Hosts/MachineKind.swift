@@ -1,27 +1,34 @@
 /// What a computer looks like, for choosing its picture.
 public enum MachineKind: String, Codable, CaseIterable, Sendable {
     case macMini = "mac-mini"
+    case macStudio = "mac-studio"
+    case macPro = "mac-pro"
     case macBook = "macbook"
     case iMac = "imac"
     case laptop
     case desktop
+    case miniPC = "mini-pc"
+    case raspberryPi = "raspberry-pi"
+    case nas
     case server
 }
 
 extension HostPlatform {
-    /// The kinds an owner can choose from, most likely first.
+    /// Every kind, because a Mac can run Linux and a server can run Windows. The usual ones come first.
     public var machineKinds: [MachineKind] {
-        switch self {
-        case .macOS: [.macMini, .macBook, .iMac]
-        case .windows: [.desktop, .laptop]
-        case .linux: [.server, .desktop, .laptop]
-        }
+        let usual: [MachineKind] =
+            switch self {
+            case .macOS: [.macMini, .macBook, .iMac, .macStudio, .macPro]
+            case .windows: [.desktop, .laptop, .miniPC, .server]
+            case .linux: [.server, .desktop, .laptop, .miniPC, .raspberryPi, .nas]
+            }
+        return usual + MachineKind.allCases.filter { !usual.contains($0) }
     }
 }
 
 extension Host {
-    /// The kind to show, which is a guess until setup or the owner told the app.
+    /// The kind to show. It is a guess when setup didn't find out and the owner didn't choose.
     public var shownMachine: MachineKind {
-        machine.flatMap { platform.machineKinds.contains($0) ? $0 : nil } ?? platform.machineKinds[0]
+        chosenMachine ?? machine ?? platform.machineKinds[0]
     }
 }

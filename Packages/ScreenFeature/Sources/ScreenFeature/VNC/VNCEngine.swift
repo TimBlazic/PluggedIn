@@ -18,20 +18,23 @@ final class VNCEngine: ScreenEngine {
         var reading: Task<Void, Never>?
     }
 
-    private static let maximumWheelSteps = 50
+    private static let maximumWheelSteps = 100
 
     let events: AsyncStream<ScreenEvent>
     private let continuation: AsyncStream<ScreenEvent>.Continuation
     private let state = Mutex(State())
     private let loginTimeout: Duration
 
-    init(loginTimeout: Duration = .seconds(30)) {
+    private let reminderInterval: Duration
+
+    init(loginTimeout: Duration = .seconds(30), reminderInterval: Duration = .seconds(1)) {
         self.loginTimeout = loginTimeout
+        self.reminderInterval = reminderInterval
         (events, continuation) = AsyncStream.makeStream()
     }
 
     func start(over tunnel: any Tunnel, credential: ScreenCredential) async throws {
-        let connection = RFBConnection(port: tunnel.localPort)
+        let connection = RFBConnection(tunnel: tunnel)
         let canStart = state.withLock { state in
             guard case .idle = state.phase else { return false }
             state.phase = .loggingIn(connection)
@@ -39,11 +42,10 @@ final class VNCEngine: ScreenEngine {
         }
         guard canStart else { throw ScreenError.connectionLost }
 
-        let session = RFBSession(connection: connection)
+        let session = RFBSession(connection: connection, reminderInterval: reminderInterval)
         do {
             let server = try await withTimeout(loginTimeout) {
-                try await connection.open()
-                return try await session.logIn(credential)
+                try await session.logIn(credential)
             }
             let isStillWanted = state.withLock { state in
                 guard case .loggingIn = state.phase else { return false }

@@ -19,14 +19,19 @@ actor RFBSession {
 
     private let connection: RFBConnection
     private let reader: RFBReader
+    private let reminderInterval: Duration
     private var server = Server(isMac: false)
     private var framebuffer: VNCFramebuffer?
     private var zrle: ZRLEDecoder?
     /// The surface is new and the owner hasn't seen it.
     private var isFrameNew = true
+    private var isReadingUpdate = false
+    private var updates = 0
 
-    init(connection: RFBConnection) {
+    /// - Parameter reminderInterval: How long to wait for a change before asking for it again.
+    init(connection: RFBConnection, reminderInterval: Duration = .seconds(1)) {
         self.connection = connection
+        self.reminderInterval = reminderInterval
         reader = RFBReader(connection: connection)
     }
 
@@ -127,6 +132,8 @@ actor RFBSession {
 
     /// Reads messages until the connection ends, which it reports by throwing.
     func run(_ report: @Sendable (ScreenEvent) -> Void) async throws {
+        let reminders = Task { try await remind() }
+        defer { reminders.cancel() }
         while true {
             switch try await reader.uint8() {
             case 0: try await readUpdate(report)
@@ -140,12 +147,24 @@ actor RFBSession {
         }
     }
 
+    /// Asks again while nothing changes. A Mac can lose a request, and without one the picture would stand still
+    /// for good. Asking twice does no harm.
+    private func remind() async throws {
+        while true {
+            let known = updates
+            try await Task.sleep(for: reminderInterval)
+            guard updates == known, !isReadingUpdate, let size = framebuffer?.size else { continue }
+            try await connection.send(RFBMessage.updateRequest(for: size, incremental: true))
+        }
+    }
+
     private func readUpdate(_ report: @Sendable (ScreenEvent) -> Void) async throws {
         guard let currentSize = framebuffer?.size else { throw RFBError.malformed }
+        isReadingUpdate = true
+        defer { isReadingUpdate = false }
+        updates += 1
         try await reader.skip(1)
         let count = try await reader.uint16()
-        // Asking before decoding saves one round trip per update.
-        try await connection.send(RFBMessage.updateRequest(for: currentSize, incremental: true))
 
         var changed: [ScreenRect] = []
         for _ in 0..<count {
@@ -173,9 +192,10 @@ actor RFBSession {
         }
 
         guard let framebuffer else { return }
-        if framebuffer.size != currentSize {
-            try await connection.send(RFBMessage.updateRequest(for: framebuffer.size, incremental: false))
-        }
+        // Not any sooner: a Mac forgets a request that comes while it is still sending an update.
+        try await connection.send(
+            RFBMessage.updateRequest(for: framebuffer.size, incremental: framebuffer.size == currentSize)
+        )
         guard !changed.isEmpty else { return }
         report(isFrameNew ? .resized(framebuffer.frame) : .updated(framebuffer.frame, changed: changed))
         isFrameNew = false

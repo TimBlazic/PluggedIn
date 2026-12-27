@@ -83,12 +83,12 @@
 
         public func openTunnel(to port: NetworkPort) async throws -> any Tunnel {
             guard !isClosed else { throw HostConnectionError.closed }
-            return FakeTunnel(localPort: port)
+            return FakeTunnel()
         }
 
         public func openFiles() async throws -> any RemoteFileSystem {
             guard !isClosed else { throw HostConnectionError.closed }
-            return InMemoryFileSystem()
+            return InMemoryFileSystem.demo
         }
 
         public func waitUntilClosed() async {
@@ -124,15 +124,5 @@
         public func send(_ input: Data) async throws { continuation.yield(input) }
         public func resize(to size: TerminalSize) async throws {}
         public func close() async { continuation.finish() }
-    }
-
-    public struct FakeTunnel: Tunnel {
-        public let localPort: NetworkPort
-
-        public init(localPort: NetworkPort) {
-            self.localPort = localPort
-        }
-
-        public func close() async {}
     }
 #endif

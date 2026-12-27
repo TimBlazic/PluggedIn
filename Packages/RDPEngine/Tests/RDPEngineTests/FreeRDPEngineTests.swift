@@ -21,7 +21,7 @@
 
         @Test(arguments: [("", "secret"), ("tester", ""), ("te\0ster", "secret")])
         func refusesUnusableCredentials(username: String, password: String) async throws {
-            let server = try await LoopbackServer(answer: nil)
+            let server = fakeComputer(answer: nil)
             let engine = FreeRDPEngine()
             await #expect(throws: ScreenError.authenticationFailed) {
                 try await engine.start(
@@ -35,7 +35,7 @@
         /// 0 is the old RDP encryption and 1 is TLS without CredSSP. Neither proves who the server is.
         @Test(arguments: [UInt8(0), 1])
         func refusesWeakerLogins(selectedProtocol: UInt8) async throws {
-            let server = try await LoopbackServer(answer: negotiation(type: 2, value: selectedProtocol))
+            let server = fakeComputer(answer: negotiation(type: 2, value: selectedProtocol))
             let engine = FreeRDPEngine()
             await #expect(throws: ScreenError.unsupported) {
                 try await engine.start(over: server, credential: credential)
@@ -44,7 +44,7 @@
         }
 
         @Test func reportsAServerThatIsNotRDP() async throws {
-            let server = try await LoopbackServer(answer: Array("SSH-2.0-Test\r\n".utf8))
+            let server = fakeComputer(answer: Array("SSH-2.0-Test\r\n".utf8))
             let engine = FreeRDPEngine(connectTimeout: .seconds(1))
             await #expect(throws: ScreenError.self) {
                 try await engine.start(over: server, credential: credential)
@@ -52,8 +52,8 @@
             await server.close()
         }
 
-        @Test func reportsAClosedPort() async throws {
-            let server = try await LoopbackServer(answer: nil)
+        @Test func reportsAClosedTunnel() async throws {
+            let server = fakeComputer(answer: nil)
             await server.close()
             let engine = FreeRDPEngine()
             await #expect(throws: ScreenError.connectionLost) {
@@ -62,7 +62,7 @@
         }
 
         @Test func givesUpOnASilentServer() async throws {
-            let server = try await LoopbackServer(answer: nil)
+            let server = fakeComputer(answer: nil)
             let engine = FreeRDPEngine(connectTimeout: .milliseconds(300))
             await #expect(throws: ScreenError.connectionLost) {
                 try await engine.start(over: server, credential: credential)
@@ -75,7 +75,7 @@
         }
 
         @Test func stopsWhileConnecting() async throws {
-            let server = try await LoopbackServer(answer: nil)
+            let server = fakeComputer(answer: nil)
             let engine = FreeRDPEngine()
             let start = Task { try await engine.start(over: server, credential: credential) }
             try await Task.sleep(for: .milliseconds(200))
@@ -96,7 +96,7 @@
                 Issue.record("The events have to finish.")
                 return
             }
-            let server = try await LoopbackServer(answer: nil)
+            let server = fakeComputer(answer: nil)
             await #expect(throws: ScreenError.self) {
                 try await engine.start(over: server, credential: credential)
             }

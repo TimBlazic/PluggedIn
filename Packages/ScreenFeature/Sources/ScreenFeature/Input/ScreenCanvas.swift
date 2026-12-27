@@ -32,6 +32,11 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     private let drag = UIPanGestureRecognizer()
     private let twoFingerPan = UIPanGestureRecognizer()
     private let pinch = UIPinchGestureRecognizer()
+    private let swipe = UIPanGestureRecognizer()
+    /// A swipe acts once, however far the fingers go on.
+    private var hasSwiped = false
+    private var glideTimer: CADisplayLink?
+    private static let swipeDistance: CGFloat = 45
     /// Where the finger landed. A drag is recognized only after the finger moved.
     private var dragStart = CGPoint.zero
     private var lastHoldPlace: CGPoint?
@@ -114,12 +119,15 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     }
 
     func letGo() {
+        stopGliding()
         pointer.release()
         keyboard.releaseAll()
     }
 
     // MARK: Keyboard
 
+    /// iOS would take swipes with three fingers for undo, copy and paste.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
     override var canBecomeFirstResponder: Bool { true }
     override var inputView: UIView? { isKeyboardShown ? nil : UIView() }
 
@@ -177,10 +185,10 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         twoFingerPan.maximumNumberOfTouches = 2
         pinch.addTarget(self, action: #selector(movedTwoFingers))
 
-        let viewPan = UIPanGestureRecognizer(target: self, action: #selector(movedThreeFingers))
-        viewPan.minimumNumberOfTouches = 3
+        swipe.addTarget(self, action: #selector(swipedWithThreeFingers))
+        swipe.minimumNumberOfTouches = 3
 
-        for gesture in [tap, twoFingerTap, drag, hold, twoFingerPan, pinch, viewPan] {
+        for gesture in [tap, twoFingerTap, drag, hold, twoFingerPan, pinch, swipe] {
             gesture.delegate = self
             addGestureRecognizer(gesture)
         }
@@ -232,7 +240,11 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
 
     @objc private func movedTwoFingers(_ gesture: UIGestureRecognizer) {
         let isActive = [twoFingerPan, pinch].contains { $0.state == .began || $0.state == .changed }
-        guard isActive else { return pointer.twoFingersEnded() }
+        guard isActive else {
+            let velocity = twoFingerPan.state == .ended ? twoFingerPan.velocity(in: self) : .zero
+            pointer.twoFingersEnded(velocity: CGVector(dx: velocity.x, dy: velocity.y))
+            return startGliding()
+        }
         // When one finger lifts first, the middle jumps to the other finger.
         guard gesture.numberOfTouches == 2 else { return }
         let translation = twoFingerPan.translation(in: self)
@@ -243,10 +255,44 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         )
     }
 
-    @objc private func movedThreeFingers(_ gesture: UIPanGestureRecognizer) {
+    @objc private func swipedWithThreeFingers(_ gesture: UIPanGestureRecognizer) {
+        if gesture.state == .began {
+            // Turning them off and on again ends what the first two fingers had started.
+            for other in [twoFingerPan, pinch] {
+                other.isEnabled = false
+                other.isEnabled = true
+            }
+        }
+        guard gesture.state == .began || gesture.state == .changed else {
+            hasSwiped = false
+            return
+        }
         let movement = gesture.translation(in: self)
-        gesture.setTranslation(.zero, in: self)
-        pointer.viewport.pan(by: CGVector(dx: movement.x, dy: movement.y))
+        guard !hasSwiped, hypot(movement.x, movement.y) > Self.swipeDistance else { return }
+        hasSwiped = true
+        controls.perform(controls.desktop.shortcut(forSwipe: CGVector(dx: movement.x, dy: movement.y)))
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    // MARK: Gliding
+
+    private func startGliding() {
+        guard pointer.isGliding, glideTimer == nil else { return }
+        let timer = CADisplayLink(target: self, selector: #selector(glide))
+        timer.add(to: .main, forMode: .common)
+        glideTimer = timer
+    }
+
+    @objc private func glide(_ timer: CADisplayLink) {
+        pointer.glide(for: timer.targetTimestamp - timer.timestamp)
+        if !pointer.isGliding { stopGliding() }
+    }
+
+    private func stopGliding() {
+        pointer.stopGliding()
+        // The timer keeps the view alive for as long as it runs.
+        glideTimer?.invalidate()
+        glideTimer = nil
     }
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
@@ -266,6 +312,7 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
         let pair: Set = [gesture, other]
-        return pair == [twoFingerPan, pinch]
+        // Three fingers rarely land together, so the first two may have started something already.
+        return pair.isSubset(of: [twoFingerPan, pinch, swipe])
     }
 }

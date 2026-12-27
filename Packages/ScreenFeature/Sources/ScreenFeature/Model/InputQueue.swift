@@ -15,6 +15,7 @@ final class InputQueue {
     }
 
     func add(_ input: ScreenInput) {
+        if joinedLastScroll(input) { return }
         var isMove = false
         if case .pointer(_, let pressed) = input {
             isMove = pressed == buttons
@@ -27,6 +28,20 @@ final class InputQueue {
         guard !isSending else { return }
         isSending = true
         Task { await sendAll() }
+    }
+
+    /// Steps that wait go out as one. The engines limit how many that can be, so a page doesn't keep
+    /// scrolling long after the fingers stopped when the connection is slow.
+    private func joinedLastScroll(_ input: ScreenInput) -> Bool {
+        guard case .scroll(let point, let horizontal, let vertical) = input,
+            case .scroll(point, let waitingHorizontal, let waitingVertical)? = waiting.last
+        else { return false }
+        waiting[waiting.count - 1] = .scroll(
+            at: point,
+            horizontal: waitingHorizontal + horizontal,
+            vertical: waitingVertical + vertical
+        )
+        return true
     }
 
     private func sendAll() async {
