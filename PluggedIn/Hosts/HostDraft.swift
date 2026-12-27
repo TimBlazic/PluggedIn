@@ -27,6 +27,9 @@ struct HostDraft: Equatable {
     }
     var screenPort = NetworkPort.vnc.description
 
+    var macAddress = ""
+    var wakeHelper: Host.ID?
+
     private var original: Host?
 
     init() {}
@@ -44,6 +47,8 @@ struct HostDraft: Equatable {
         case nil: screenKind = .none
         }
         screenPort = host.screen?.port.description ?? ""
+        macAddress = host.wake?.macAddress.description ?? ""
+        wakeHelper = host.wake?.helper
     }
 
     /// The finished computer, or `nil` while something is missing or invalid.
@@ -59,6 +64,12 @@ struct HostDraft: Equatable {
             guard let port = Self.port(screenPort) else { return nil }
             screen = screenKind == .vnc ? .vnc(port: port) : .rdp(port: port)
         }
+        let macText = macAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        var wake: WakeSettings?
+        if !macText.isEmpty {
+            guard let macAddress = MACAddress(macText) else { return nil }
+            wake = WakeSettings(macAddress: macAddress, helper: wakeHelper)
+        }
         return Host(
             id: original?.id ?? Host.ID(),
             name: name,
@@ -67,7 +78,7 @@ struct HostDraft: Equatable {
             username: username,
             platform: platform,
             screen: screen,
-            wake: original?.wake
+            wake: wake
         )
     }
 

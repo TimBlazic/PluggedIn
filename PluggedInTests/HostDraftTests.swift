@@ -29,4 +29,15 @@ struct HostDraftTests {
         #expect(draft.screenKind == .rdp)
         #expect(draft.screenPort == "3389")
     }
+
+    @Test func wakingNeedsAValidAddress() {
+        var draft = HostDraft(.samples[0])
+        draft.macAddress = "3c:22:fb"
+        #expect(draft.host == nil)
+        draft.macAddress = "3c:22:fb:12:34:56"
+        draft.wakeHelper = Host.samples[2].id
+        #expect(draft.host?.wake?.helper == Host.samples[2].id)
+        draft.macAddress = ""
+        #expect(draft.host?.wake == nil)
+    }
 }

@@ -9,12 +9,21 @@ struct HostDetailView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var isPaired = true
+    @State private var isPairing = false
     @State private var isEditing = false
     @State private var isConfirmingDelete = false
     @State private var hasDeletingFailed = false
 
     var body: some View {
         List {
+            if !isPaired {
+                Section {
+                    Button("Pair this iPhone") { isPairing = true }
+                } footer: {
+                    Text("Pairing is needed once before you can connect.")
+                }
+            }
             Section {
                 NavigationLink("Terminal") {
                     TerminalScreen(host: host, connector: dependencies.sessions)
@@ -30,7 +39,13 @@ struct HostDetailView: View {
                     }
                 }
                 NavigationLink("Manage") {
-                    ManageScreen(host: host, connector: dependencies.sessions)
+                    ManageScreen(
+                        host: host,
+                        connector: dependencies.sessions,
+                        wakeHelper: model.wakeHelper(for: host),
+                        reachability: dependencies.reachability,
+                        commands: dependencies.savedCommands
+                    )
                 }
             }
             Section {
@@ -40,6 +55,9 @@ struct HostDetailView: View {
                 LabeledContent("System", value: host.platform.name)
             }
             Section {
+                if isPaired {
+                    Button("Pair again") { isPairing = true }
+                }
                 Button("Delete computer", role: .destructive) { isConfirmingDelete = true }
                     .confirmationDialog(
                         "Delete \(host.name)?",
@@ -59,6 +77,10 @@ struct HostDetailView: View {
         .sheet(isPresented: $isEditing) {
             HostEditorView(host: host)
         }
+        .sheet(isPresented: $isPairing) {
+            PairingView(app: model, host: host)
+        }
+        .task(id: isPairing) { isPaired = await model.isPaired(host) }
         .alert("Couldn't delete the computer", isPresented: $hasDeletingFailed) {}
     }
 

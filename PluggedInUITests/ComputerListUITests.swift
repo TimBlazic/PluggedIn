@@ -9,10 +9,22 @@ nonisolated final class ComputerListUITests: XCTestCase {
         app.launch()
 
         app.buttons["Add computer"].tap()
+        app.buttons["Type an address instead"].tap()
         fill("Name", with: "Studio", in: app)
         fill("Address", with: "studio.example.ts.net", in: app)
         fill("User name", with: "ana", in: app)
-        app.buttons["Save"].tap()
+        app.buttons["Next"].tap()
+        let same = app.buttons["Same on both"]
+        XCTAssertTrue(same.waitForExistence(timeout: 5))
+        same.tap()
+        let password = app.secureTextFields["Password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tap()
+        password.typeText("test")
+        app.buttons["Pair"].tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
 
         let computer = app.staticTexts["Studio"]
         XCTAssertTrue(computer.waitForExistence(timeout: 5))
