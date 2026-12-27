@@ -8,15 +8,49 @@ public protocol RemoteFileSystem: Sendable {
     /// Reads the start of a file, for previews.
     func read(_ file: RemotePath, maximumBytes: Int) async throws -> Data
     /// Downloads to a local file that doesn't exist yet. A failed download leaves no partial file.
-    func download(_ file: RemotePath, to destination: URL, progress: @escaping TransferProgress) async throws
+    ///
+    /// - Parameter maximumBytes: The download fails when the file turns out to be larger. Without it, the file may
+    ///   still be only a little larger than the computer first said.
+    func download(
+        _ file: RemotePath,
+        to destination: URL,
+        maximumBytes: Int64?,
+        progress: @escaping TransferProgress
+    ) async throws
     /// Uploads a local file. Fails if the destination exists.
-    func upload(_ source: URL, to destination: RemotePath, progress: @escaping TransferProgress) async throws
+    ///
+    /// - Parameter permissions: What the file ends up with. Until it is complete, only its owner can open it.
+    ///   `nil` leaves the choice to the computer.
+    func upload(
+        _ source: URL,
+        to destination: RemotePath,
+        permissions: UInt16?,
+        progress: @escaping TransferProgress
+    ) async throws
     func createFolder(at path: RemotePath) async throws
     /// Fails if the destination exists.
     func move(_ source: RemotePath, to destination: RemotePath) async throws
     /// Deletes a file, a link or an empty folder. It never follows a link.
     func delete(_ file: RemoteFile) async throws
     func close() async
+}
+
+extension RemoteFileSystem {
+    public func download(
+        _ file: RemotePath,
+        to destination: URL,
+        progress: @escaping TransferProgress
+    ) async throws {
+        try await download(file, to: destination, maximumBytes: nil, progress: progress)
+    }
+
+    public func upload(
+        _ source: URL,
+        to destination: RemotePath,
+        progress: @escaping TransferProgress
+    ) async throws {
+        try await upload(source, to: destination, permissions: nil, progress: progress)
+    }
 }
 
 /// Reports the bytes moved so far and, when known, the total.
@@ -71,12 +105,21 @@ public struct RemoteFile: Hashable, Identifiable, Sendable {
     public var kind: Kind
     public var size: Int64?
     public var modified: Date?
+    /// Who may read, write and run it, such as `0o644`. `nil` on Windows, which has no such permissions.
+    public var permissions: UInt16?
 
-    public init(path: RemotePath, kind: Kind, size: Int64? = nil, modified: Date? = nil) {
+    public init(
+        path: RemotePath,
+        kind: Kind,
+        size: Int64? = nil,
+        modified: Date? = nil,
+        permissions: UInt16? = nil
+    ) {
         self.path = path
         self.kind = kind
         self.size = size
         self.modified = modified
+        self.permissions = permissions
     }
 
     public var id: RemotePath { path }

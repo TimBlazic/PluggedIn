@@ -39,7 +39,7 @@ struct SSHHostSession: HostSession {
     }
 
     func openFiles() async throws -> any RemoteFileSystem {
-        try await SFTPFileSystem.open(over: connection)
+        try await SFTPFileSystem.open(over: connection, platform: platform)
     }
 
     func waitUntilClosed() async {

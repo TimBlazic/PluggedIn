@@ -18,6 +18,8 @@ public actor SavedCommandStore {
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
+        // Older versions of the app saved the file without this mark.
+        try? Self.excludeFromBackups(fileURL)
     }
 
     /// Forgets every script of a computer. Call it when the owner deletes the computer.
@@ -64,7 +66,11 @@ public actor SavedCommandStore {
         try JSONEncoder().encode(Document(commands: commands))
             .write(to: fileURL, options: [.atomic, .completeFileProtection])
         // Every write makes a new file, which starts without this mark.
-        var file = fileURL
+        try Self.excludeFromBackups(fileURL)
+    }
+
+    private static func excludeFromBackups(_ file: URL) throws {
+        var file = file
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try file.setResourceValues(values)

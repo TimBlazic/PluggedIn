@@ -34,7 +34,7 @@ final class SFTPHandler: ChannelInboundHandler {
         }
         let id = nextID
         nextID &+= 1
-        if case .open(let path, .createNew) = request {
+        if case .open(let path, .createNew, _) = request {
             pending[id] = Pending(reply: reply, newFile: path)
         } else {
             pending[id] = Pending(reply: reply, newFile: nil)

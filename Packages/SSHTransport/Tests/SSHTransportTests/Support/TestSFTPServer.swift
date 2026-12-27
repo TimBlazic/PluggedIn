@@ -66,7 +66,13 @@ final class TestSFTPServer {
         case 3:
             let file = path()
             let flags = packet.readInteger(as: UInt32.self) ?? 0
-            let descriptor = Darwin.open(file, flags == 1 ? O_RDONLY : O_WRONLY | O_CREAT | O_EXCL, 0o600)
+            let hasPermissions = packet.readInteger(as: UInt32.self) == 0x4
+            let mode = hasPermissions ? packet.readInteger(as: UInt32.self) ?? 0 : 0o644
+            let descriptor = Darwin.open(
+                file,
+                flags == 1 ? O_RDONLY : O_WRONLY | O_CREAT | O_EXCL,
+                mode_t(mode)
+            )
             guard descriptor >= 0 else { return failure(id) }
             files[descriptor] = true
             return Self.body(102, id) { $0.writeText(String(descriptor)) }
@@ -96,6 +102,11 @@ final class TestSFTPServer {
         case 7, 17:
             guard let attributes = attributes(of: path(), following: type == 17) else { return failure(id) }
             return Self.body(105, id) { $0.writeImmutableBuffer(attributes) }
+        case 10:
+            let number = handle()
+            guard packet.readInteger(as: UInt32.self) == 0x4, let mode = packet.readInteger(as: UInt32.self)
+            else { return Self.status(id, 5) }
+            return done(fchmod(number, mode_t(mode)))
         case 11:
             let folder = path()
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else {

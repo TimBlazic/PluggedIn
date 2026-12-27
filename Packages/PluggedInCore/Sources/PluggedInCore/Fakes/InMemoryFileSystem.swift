@@ -65,6 +65,7 @@
         public func download(
             _ file: RemotePath,
             to destination: URL,
+            maximumBytes: Int64?,
             progress: @escaping TransferProgress
         ) throws {
             let data = try read(file, maximumBytes: .max)
@@ -75,6 +76,7 @@
         public func upload(
             _ source: URL,
             to destination: RemotePath,
+            permissions: UInt16?,
             progress: @escaping TransferProgress
         ) throws {
             let data = try Data(contentsOf: source)

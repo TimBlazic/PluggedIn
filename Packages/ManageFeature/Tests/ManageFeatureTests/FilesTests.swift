@@ -1,5 +1,6 @@
 import Foundation
 import PluggedInCore
+import Synchronization
 import Testing
 import UIKit
 
@@ -9,6 +10,7 @@ import UIKit
 private struct FileSystemStub: RemoteFileSystem {
     var base = InMemoryFileSystem()
     var onUpload: @Sendable () async throws -> Void = {}
+    var onPermissions: @Sendable (UInt16?) -> Void = { _ in }
     var onMove: @Sendable (_ source: RemotePath, _ destination: RemotePath) throws -> Void = { _, _ in }
 
     func homeDirectory() async throws -> RemotePath { await base.homeDirectory() }
@@ -16,11 +18,22 @@ private struct FileSystemStub: RemoteFileSystem {
     func read(_ file: RemotePath, maximumBytes: Int) async throws -> Data {
         try await base.read(file, maximumBytes: maximumBytes)
     }
-    func download(_ file: RemotePath, to url: URL, progress: @escaping TransferProgress) async throws {
-        try await base.download(file, to: url, progress: progress)
+    func download(
+        _ file: RemotePath,
+        to url: URL,
+        maximumBytes: Int64?,
+        progress: @escaping TransferProgress
+    ) async throws {
+        try await base.download(file, to: url, maximumBytes: maximumBytes, progress: progress)
     }
-    func upload(_ source: URL, to path: RemotePath, progress: @escaping TransferProgress) async throws {
-        try await base.upload(source, to: path, progress: progress)
+    func upload(
+        _ source: URL,
+        to path: RemotePath,
+        permissions: UInt16?,
+        progress: @escaping TransferProgress
+    ) async throws {
+        onPermissions(permissions)
+        try await base.upload(source, to: path, permissions: permissions, progress: progress)
         try await onUpload()
     }
     func createFolder(at path: RemotePath) async throws { try await base.createFolder(at: path) }
@@ -185,6 +198,18 @@ struct FileTransferTests {
         }
         #expect(try await files.read(path, maximumBytes: 10) == Data("Hello".utf8))
         #expect(try await files.contents(of: #require(path.parent)).count == 1)
+    }
+
+    @Test(arguments: [(RemoteFile.Kind.file, 0o600 as UInt16?), (.link, nil)])
+    func aNewFileKeepsThePermissionsOfTheOldOne(kind: RemoteFile.Kind, expected: UInt16?) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let asked = Mutex<[UInt16?]>([])
+        let files = FileSystemStub(onPermissions: { value in asked.withLock { $0.append(value) } })
+        let path = try #require(RemotePath("/Users/demo/notes.txt"))
+        let old = RemoteFile(path: path, kind: kind, permissions: 0o600)
+        try await FileTransfer.upload(source(), to: path, replacing: old, on: files) { _, _ in }
+        #expect(asked.withLock { $0 } == [expected])
+        #expect(try await files.read(path, maximumBytes: 10) == Data("new".utf8))
     }
 
     @Test func cleansUpACancelledUpload() async throws {

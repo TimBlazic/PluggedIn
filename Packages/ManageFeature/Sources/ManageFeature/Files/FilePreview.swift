@@ -34,7 +34,13 @@ enum FilePreview: Sendable {
         if isDocument(file.path.name) {
             guard (file.size ?? 0) <= maximumDocumentBytes else { throw tooLarge }
             return .document(
-                try await FileTransfer.download(file, from: files, into: parent, progress: progress)
+                try await FileTransfer.download(
+                    file,
+                    from: files,
+                    into: parent,
+                    maximumBytes: Int64(maximumDocumentBytes),
+                    progress: progress
+                )
             )
         }
         if type(of: file.path.name).map(imageTypes.contains) ?? false {
