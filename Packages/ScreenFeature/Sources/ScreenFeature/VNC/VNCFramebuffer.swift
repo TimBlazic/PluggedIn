@@ -69,6 +69,32 @@ struct VNCFramebuffer {
             }
         }
 
+        /// Reads up to 8 by 8 pixels. Those the rectangle doesn't cover become black.
+        func read(_ rect: ScreenRect, into tile: inout [64 of UInt32]) {
+            precondition(framebuffer.contains(rect) && rect.size.width <= 8 && rect.size.height <= 8)
+            tile = [64 of UInt32](repeating: 0xFF00_0000)
+            for row in 0..<rect.size.height {
+                let line = line(rect, row)
+                for column in 0..<rect.size.width { tile[row * 8 + column] = line[column] }
+            }
+        }
+
+        /// Writes the part of an 8 by 8 pixel tile that the rectangle covers.
+        func write(_ tile: [64 of UInt32], to rect: ScreenRect) {
+            precondition(framebuffer.contains(rect) && rect.size.width <= 8 && rect.size.height <= 8)
+            for row in 0..<rect.size.height {
+                let line = line(rect, row)
+                for column in 0..<rect.size.width { line[column] = tile[row * 8 + column] }
+            }
+        }
+
+        /// - Parameter index: Counted from the upper left corner, row by row.
+        func pixel(_ index: Int) -> UInt32? {
+            let (y, x) = index.quotientAndRemainder(dividingBy: framebuffer.size.width)
+            guard index >= 0, y < framebuffer.size.height else { return nil }
+            return (base + y * bytesPerRow + x * 4).load(as: UInt32.self)
+        }
+
         private func line(_ rect: ScreenRect, _ row: Int) -> UnsafeMutablePointer<UInt32> {
             (base + (rect.origin.y + row) * bytesPerRow + rect.origin.x * 4)
                 .assumingMemoryBound(to: UInt32.self)
