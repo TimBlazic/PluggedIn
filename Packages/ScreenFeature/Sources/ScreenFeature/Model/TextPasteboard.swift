@@ -8,8 +8,6 @@ protocol TextPasteboard {
 }
 
 struct SystemPasteboard: TextPasteboard {
-    nonisolated init() {}
-
     func read() -> String? { UIPasteboard.general.string }
 
     func write(_ text: String) {

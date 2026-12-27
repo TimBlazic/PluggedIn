@@ -8,39 +8,48 @@ struct KeyRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                key("Escape", text: "esc", .escape)
-                ForEach(KeyboardInput.modifiers, id: \.self) { modifier in
-                    let isPicked = keyboard.picked.contains(modifier)
-                    Button {
-                        keyboard.toggle(modifier)
-                    } label: {
-                        Text(platform.symbol(for: modifier)).keyCap(isPicked: isPicked)
-                    }
-                    .accessibilityLabel(platform.name(for: modifier))
-                    .accessibilityAddTraits(isPicked ? .isSelected : [])
-                }
-                key("Tab", text: "tab", .tab)
-                key("Left", symbol: "arrow.left", .left)
-                key("Up", symbol: "arrow.up", .up)
-                key("Down", symbol: "arrow.down", .down)
-                key("Right", symbol: "arrow.right", .right)
-                key("Forward delete", symbol: "delete.right", .forwardDelete)
-                key("Home", text: "home", .home)
-                key("End", text: "end", .end)
-                key("Page up", text: "pg up", .pageUp)
-                key("Page down", text: "pg dn", .pageDown)
-                ForEach(1...12, id: \.self) { number in
-                    key("F\(number)", text: "F\(number)", .function(number))
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            KeyRowContent(keyboard: keyboard, platform: platform)
         }
         .scrollIndicators(.hidden)
         .background(.bar)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+private struct KeyRowContent: View {
+    let keyboard: KeyboardInput
+    let platform: HostPlatform
+
+    var body: some View {
+        HStack(spacing: 6) {
+            key("Escape", text: "esc", .escape)
+            ForEach(KeyboardInput.modifiers, id: \.self) { modifier in
+                let isPicked = keyboard.picked.contains(modifier)
+                Button {
+                    keyboard.toggle(modifier)
+                } label: {
+                    Text(platform.symbol(for: modifier)).keyCap(isPicked: isPicked)
+                }
+                .accessibilityLabel(platform.name(for: modifier))
+                .accessibilityAddTraits(isPicked ? .isSelected : [])
+            }
+            key("Tab", text: "tab", .tab)
+            key("Left", symbol: "arrow.left", .left)
+            key("Up", symbol: "arrow.up", .up)
+            key("Down", symbol: "arrow.down", .down)
+            key("Right", symbol: "arrow.right", .right)
+            key("Forward delete", symbol: "delete.right", .forwardDelete)
+            key("Home", text: "home", .home)
+            key("End", text: "end", .end)
+            key("Page up", text: "pg up", .pageUp)
+            key("Page down", text: "pg dn", .pageDown)
+            ForEach(1...12, id: \.self) { number in
+                key("F\(number)", text: "F\(number)", .function(number))
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     private func key(_ name: String, text: String, _ key: ScreenKey) -> some View {
