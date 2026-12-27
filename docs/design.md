@@ -40,6 +40,7 @@ San Francisco throughout, SF Mono for commands and fingerprints. Scale every siz
 | Computer name on a card | 19 | Semibold | -0.5 |
 | Title in a header | 18 | Semibold | -0.2 |
 | Body, values, buttons | 17 | Regular, buttons semibold | 0 |
+| Name under a picture | 16 | Medium | 0 |
 | Status on a card, field labels | 15 | Regular | 0 |
 | Label under a round button | 14 | Regular | 0 |
 | Command | 14 mono | Medium | 0 |
@@ -147,7 +148,7 @@ Each is 1056 × 854 pixels with a transparent background, and the same file work
 The owner can change a computer's picture. It opens as a full sheet from "Picture" in "Edit computer", or from a tap on the picture on the computer's page.
 
 - A close button, then "Choose a picture" in 34 semibold, 24 below.
-- **Automatic** comes first, as a card like those on Home: the picture that was found, "Automatic" and "Found a Mac mini". If nothing was found, the text is "Couldn't tell, so this is a guess".
+- **Automatic** comes first, as a card like those on Home: the picture that was found, "Automatic" and "Found: Mac mini". If nothing was found, the text is "Couldn't tell, so this is a guess".
 - Below it, 10 apart, a grid of two columns with every kind. A cell is 164 high with corner radius 28, a Card background, a picture 138 wide and the name in 16 medium. In dark mode the soft light is centered behind the picture.
 - The selected card has a 2.5 pt outline in Ink and a 26 round checkmark in its top right corner.
 - A tap selects and saves at once. The sheet stays open, so the owner can compare.

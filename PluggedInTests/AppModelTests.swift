@@ -22,6 +22,18 @@ struct AppModelTests {
         #expect(try await model.dependencies.credentials.screenCredential(for: host.id) == nil)
     }
 
+    @Test func theOwnersPictureWinsUntilTheyGoBackToAutomatic() async throws {
+        let model = AppModel(dependencies: .demo())
+        try await model.load()
+        let host = try #require(model.hosts.first { $0.machine != nil })
+
+        try await model.choosePicture(.nas, for: host.id)
+        #expect(model.hosts.first { $0.id == host.id }?.shownMachine == .nas)
+
+        try await model.choosePicture(nil, for: host.id)
+        #expect(model.hosts.first { $0.id == host.id } == host)
+    }
+
     @Test func keepsTheComputerWhenItsIdentityCannotBeForgotten() async throws {
         var dependencies = AppDependencies.demo()
         dependencies.trust = StubbornTrustStore()
