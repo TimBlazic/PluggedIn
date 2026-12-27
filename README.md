@@ -244,7 +244,7 @@ A computer can't be reached through Tailscale while it sleeps, so another paired
 | "Can't reach the computer" | The computer is awake, and Tailscale is connected on **both** devices with the same account. |
 | "The login didn't work" | Use the password of the account shown in the app, not a PIN. SSH on the computer must accept passwords while you pair. |
 | "Screen sharing isn't available" | Screen Sharing on the Mac or Remote Desktop on the PC is on. In **More > Edit**, the screen port is right: 5900 for VNC, 3389 for RDP. |
-| "This screen can't be shown" on Windows Pro or GNOME | The app was probably built without Remote Desktop. Run `build-freerdp.sh` from step 1, then build the app again. |
+| "This screen can't be shown" on Windows Pro or GNOME | The app was probably built without Remote Desktop. Run `build-freerdp.sh` from step 1, then build the app again. If nothing changes, Xcode still uses the [old package description](Packages/RDPEngine/README.md). |
 | The Mac refuses the right screen password | Turn off **Remote Management** and turn on **Screen Sharing** in System Settings > General > Sharing. |
 | The live screen is slow | Put the computer on a cable or on 5 GHz Wi-Fi. |
 | "The computer's identity changed" | If you reinstalled the computer, run the setup script again and choose **More > Pair again**. If you didn't, don't connect. |
