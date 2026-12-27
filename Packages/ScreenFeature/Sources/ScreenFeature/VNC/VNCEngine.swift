@@ -25,8 +25,11 @@ final class VNCEngine: ScreenEngine {
     private let state = Mutex(State())
     private let loginTimeout: Duration
 
-    init(loginTimeout: Duration = .seconds(30)) {
+    private let reminderInterval: Duration
+
+    init(loginTimeout: Duration = .seconds(30), reminderInterval: Duration = .seconds(1)) {
         self.loginTimeout = loginTimeout
+        self.reminderInterval = reminderInterval
         (events, continuation) = AsyncStream.makeStream()
     }
 
@@ -39,7 +42,7 @@ final class VNCEngine: ScreenEngine {
         }
         guard canStart else { throw ScreenError.connectionLost }
 
-        let session = RFBSession(connection: connection)
+        let session = RFBSession(connection: connection, reminderInterval: reminderInterval)
         do {
             let server = try await withTimeout(loginTimeout) {
                 try await session.logIn(credential)
