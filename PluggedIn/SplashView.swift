@@ -15,9 +15,7 @@ struct SplashView<Content: View>: View {
     @State private var isNameShown = false
     @State private var isContentShown = false
     @State private var isDone = false
-    @State private var arrival = ContinuousClock.now
-
-    private static var arrivalTime: Double { 0.35 }
+    @State private var hasArrived = false
 
     var body: some View {
         ZStack {
@@ -40,9 +38,13 @@ struct SplashView<Content: View>: View {
             }
         }
         .background(.page)
-        .onAppear(perform: arrive)
-        .task(id: lock.hasBeenUnlocked) {
-            if lock.hasBeenUnlocked { await open() }
+        .task {
+            // Starting the app keeps it busy at first, and the animation would skip its beginning.
+            await Self.untilIdle()
+            arrive()
+        }
+        .task(id: [lock.hasBeenUnlocked, hasArrived]) {
+            if lock.hasBeenUnlocked, hasArrived { await open() }
         }
     }
 
@@ -56,17 +58,21 @@ struct SplashView<Content: View>: View {
     }
 
     private func arrive() {
-        arrival = .now
         if reducesMotion {
             socket = SocketShape()
+            hasArrived = true
         } else {
-            withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: Self.arrivalTime)) { socket.scale = 1 }
+            withAnimation(
+                .timingCurve(0.2, 0.9, 0.2, 1, duration: 0.35),
+                { socket.scale = 1 },
+                completion: { hasArrived = true }
+            )
         }
     }
 
     private func open() async {
-        // The slots wait until the disc has arrived, when the owner was confirmed before that.
-        try? await Task.sleep(until: arrival + .seconds(Self.arrivalTime))
+        // The content was just created, which takes a moment too.
+        await Self.untilIdle()
         guard !isDone else { return }
         if reducesMotion {
             withAnimation(.easeInOut(duration: 0.3), { isContentShown = true }, completion: finish)
@@ -85,6 +91,17 @@ struct SplashView<Content: View>: View {
             { isContentShown = true },
             completion: finish
         )
+    }
+
+    /// Waits until the screen refreshes on time twice in a row, or for half a second.
+    private static func untilIdle() async {
+        var onTime = 0
+        let end = ContinuousClock.now + .milliseconds(500)
+        while onTime < 2, ContinuousClock.now < end {
+            let start = ContinuousClock.now
+            try? await Task.sleep(for: .milliseconds(16))
+            onTime = ContinuousClock.now - start < .milliseconds(30) ? onTime + 1 : 0
+        }
     }
 
     private func skip() {
