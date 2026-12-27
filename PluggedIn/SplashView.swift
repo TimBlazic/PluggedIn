@@ -35,6 +35,7 @@ struct SplashView<Content: View>: View {
                 content()
                     .scaleEffect(isContentShown || reducesMotion ? 1 : 0.96)
                     .opacity(isContentShown ? 1 : 0)
+                    .accessibilityHidden(!isDone)
             }
         }
         .background(.page)
