@@ -19,12 +19,34 @@ final class AppModel {
         try await load()
     }
 
-    /// Forgets the computer's identity and passwords first. If that fails the computer stays in the list, so
+    /// Pairs with a computer and keeps it in the list. A computer that can't be kept isn't trusted either.
+    func pair(_ host: Host, expecting fingerprints: Set<HostKeyFingerprint>, password: Secret) async throws {
+        await dependencies.sessions.disconnect(host.id)
+        try await dependencies.pairing.pair(host, expecting: fingerprints, password: password)
+        do {
+            try await save(host)
+        } catch {
+            try? await dependencies.trust.removePins(for: host.id)
+            throw error
+        }
+    }
+
+    func isPaired(_ host: Host) async -> Bool {
+        (try? await dependencies.trust.isPaired(host.id)) ?? false
+    }
+
+    /// The computer that sends the signal to wake another one.
+    func wakeHelper(for host: Host) -> Host? {
+        hosts.first { $0.id == host.wake?.helper }
+    }
+
+    /// Forgets the computer's identity, passwords and commands first. If that fails the computer stays in the list, so
     /// nothing secret is left behind unseen.
     func delete(_ host: Host) async throws {
         await dependencies.sessions.disconnect(host.id)
         try await dependencies.trust.removePins(for: host.id)
         try await dependencies.credentials.removeCredentials(for: host.id)
+        try await dependencies.savedCommands.removeCommands(for: host.id)
         try await dependencies.hosts.delete(host.id)
         try await load()
     }

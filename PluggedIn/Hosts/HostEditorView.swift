@@ -6,42 +6,20 @@ struct HostEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HostDraft
     @State private var hasSavingFailed = false
-    private let isNew: Bool
+    private let host: Host
 
-    init(host: Host? = nil) {
-        isNew = host == nil
-        _draft = State(initialValue: host.map(HostDraft.init) ?? HostDraft())
+    init(host: Host) {
+        self.host = host
+        _draft = State(initialValue: HostDraft(host))
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Name", text: $draft.name)
-                    TextField("Address", text: $draft.address)
-                        .keyboardType(.URL)
-                        .verbatimInput()
-                    TextField("User name", text: $draft.username)
-                        .verbatimInput()
-                    portField("SSH port", text: $draft.port)
-                    Picker("System", selection: $draft.platform) {
-                        ForEach(HostPlatform.allCases, id: \.self) { Text($0.name) }
-                    }
-                } footer: {
-                    Text("Use the computer's Tailscale name or address.")
-                }
-                Section {
-                    Picker("Screen sharing", selection: $draft.screenKind) {
-                        Text("Off").tag(HostDraft.ScreenKind.none)
-                        Text("VNC").tag(HostDraft.ScreenKind.vnc)
-                        Text("RDP").tag(HostDraft.ScreenKind.rdp)
-                    }
-                    if draft.screenKind != .none {
-                        portField("Screen port", text: $draft.screenPort)
-                    }
-                }
+                HostFields(draft: $draft)
+                WakeFields(draft: $draft, helpers: model.hosts.filter { $0.id != host.id })
             }
-            .navigationTitle(isNew ? "Add computer" : "Edit computer")
+            .navigationTitle("Edit computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -56,14 +34,6 @@ struct HostEditorView: View {
         }
     }
 
-    private func portField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
-        LabeledContent(title) {
-            TextField(title, text: text)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-        }
-    }
-
     private func save() async {
         guard let host = draft.host else { return }
         do {
@@ -71,6 +41,71 @@ struct HostEditorView: View {
             dismiss()
         } catch {
             hasSavingFailed = true
+        }
+    }
+}
+
+/// What the app needs to know to reach a computer.
+struct HostFields: View {
+    @Binding var draft: HostDraft
+
+    var body: some View {
+        Section {
+            TextField("Name", text: $draft.name)
+            TextField("Address", text: $draft.address)
+                .keyboardType(.URL)
+                .verbatimInput()
+            TextField("User name", text: $draft.username)
+                .verbatimInput()
+            portField("SSH port", text: $draft.port)
+            Picker("System", selection: $draft.platform) {
+                ForEach(HostPlatform.allCases, id: \.self) { Text($0.name) }
+            }
+        } footer: {
+            Text("Use the computer's Tailscale name or address.")
+        }
+        Section {
+            Picker("Screen sharing", selection: $draft.screenKind) {
+                Text("Off").tag(HostDraft.ScreenKind.none)
+                Text("VNC").tag(HostDraft.ScreenKind.vnc)
+                Text("RDP").tag(HostDraft.ScreenKind.rdp)
+            }
+            if draft.screenKind != .none {
+                portField("Screen port", text: $draft.screenPort)
+            }
+        }
+    }
+
+    private func portField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
+        LabeledContent(title) {
+            TextField(title, text: text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+private struct WakeFields: View {
+    @Binding var draft: HostDraft
+    let helpers: [Host]
+
+    var body: some View {
+        Section {
+            TextField("Network card address", text: $draft.macAddress)
+                .keyboardType(.asciiCapable)
+                .verbatimInput()
+            if !draft.macAddress.isEmpty {
+                Picker("Woken by", selection: $draft.wakeHelper) {
+                    Text("No computer").tag(Host.ID?.none)
+                    ForEach(helpers) { Text($0.name).tag(Host.ID?.some($0.id)) }
+                }
+            }
+        } header: {
+            Text("Wake when asleep")
+        } footer: {
+            Text(
+                "The address looks like 3c:22:fb:12:34:56. Another computer that's on and on the same network sends the signal."
+            )
         }
     }
 }
@@ -83,6 +118,6 @@ extension View {
 
 #if DEBUG
     #Preview {
-        HostEditorView().environment(AppModel(dependencies: .demo()))
+        HostEditorView(host: .samples[0]).environment(AppModel(dependencies: .demo()))
     }
 #endif

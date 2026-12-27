@@ -1,4 +1,5 @@
 import Foundation
+import ManageFeature
 import PluggedInCore
 import RDPEngine
 import SSHTransport
@@ -13,6 +14,8 @@ struct AppDependencies {
     var owner: any OwnerAuthenticating
     var pairing: any HostPairing
     var sessions: SessionPool
+    var reachability: any HostReachabilityChecking
+    var savedCommands: SavedCommandStore
     var screenEngines: [any ScreenEngineProviding]
 
     static func forLaunch() -> AppDependencies {
@@ -34,6 +37,8 @@ struct AppDependencies {
             owner: owner,
             pairing: connector,
             sessions: SessionPool(connector: connector),
+            reachability: TCPReachabilityChecker(),
+            savedCommands: .shared,
             screenEngines: [VNCEngineProvider(), RDPEngineProvider()]
         )
     }
@@ -41,7 +46,7 @@ struct AppDependencies {
     #if DEBUG
         /// Sample computers that answer without a network, for design work and UI tests.
         static func demo(hosts: [Host] = Host.samples) -> AppDependencies {
-            let connector = FakeHostConnector()
+            let connector = FakeHostConnector(handler: ManageDemo.respond)
             return AppDependencies(
                 hosts: InMemoryHostRepository(hosts),
                 trust: InMemoryTrustStore(),
@@ -49,6 +54,10 @@ struct AppDependencies {
                 owner: FakeOwnerAuthenticator(),
                 pairing: connector,
                 sessions: SessionPool(connector: connector),
+                reachability: connector,
+                savedCommands: SavedCommandStore(
+                    fileURL: .temporaryDirectory.appending(path: "\(UUID()).json")
+                ),
                 screenEngines: [FakeScreenEngineProvider()]
             )
         }

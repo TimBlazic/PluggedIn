@@ -30,7 +30,7 @@ struct HostListView: View {
                     .disabled(hasLoadingFailed)
             }
             .sheet(isPresented: $isAdding) {
-                HostEditorView()
+                PairingView(app: model)
             }
         }
         .task { await load() }
