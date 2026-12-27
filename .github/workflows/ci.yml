@@ -32,7 +32,11 @@ jobs:
           -scheme PluggedIn
           -destination 'platform=iOS Simulator,name=iPhone 17'
           -onlyUsePackageVersionsFromResolvedFile
+          -resultBundlePath Tests.xcresult
           -quiet
+      - name: Show why tests failed
+        if: failure()
+        run: xcrun xcresulttool get test-results summary --path Tests.xcresult
       - name: Build for release
         run: >
           xcodebuild build
