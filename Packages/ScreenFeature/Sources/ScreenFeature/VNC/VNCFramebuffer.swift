@@ -26,8 +26,8 @@ struct VNCFramebuffer {
             && origin.x + extent.width <= size.width && origin.y + extent.height <= size.height
     }
 
-    /// Keeps the surface locked for writing while `body` runs.
-    func draw<Failure: Error>(_ body: (borrowing Canvas) throws(Failure) -> Void) throws(Failure) {
+    /// Keeps the surface locked for writing while `body` runs. The canvas must not outlive it.
+    func draw<Failure: Error>(_ body: (Canvas) throws(Failure) -> Void) throws(Failure) {
         let surface = frame.surface
         surface.lock(options: [], seed: nil)
         defer { surface.unlock(options: [], seed: nil) }
@@ -35,7 +35,7 @@ struct VNCFramebuffer {
     }
 
     /// Pixels are 0xFFRRGGBB, which lands in memory as BGRA.
-    struct Canvas: ~Copyable {
+    struct Canvas {
         fileprivate let base: UnsafeMutableRawPointer
         fileprivate let bytesPerRow: Int
         fileprivate let framebuffer: VNCFramebuffer

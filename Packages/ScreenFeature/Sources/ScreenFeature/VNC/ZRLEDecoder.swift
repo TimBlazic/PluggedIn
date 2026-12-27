@@ -44,7 +44,7 @@ struct ZRLEDecoder {
 
     private mutating func decodeTile(
         _ rect: ScreenRect,
-        _ canvas: borrowing VNCFramebuffer.Canvas
+        _ canvas: VNCFramebuffer.Canvas
     ) throws(RFBError) {
         let kind = try inflater.byte()
         switch kind {
