@@ -33,6 +33,18 @@ enum FileNames {
         return start + ending
     }
 
+    /// Adds a number, as in `notes 2.txt`, until the name isn't taken.
+    static func free(_ name: String, isTaken: (String) -> Bool) -> String {
+        let suffix = (name as NSString).pathExtension
+        let start = suffix.isEmpty ? name : (name as NSString).deletingPathExtension
+        var number = 2
+        while true {
+            let candidate = suffix.isEmpty ? "\(start) \(number)" : "\(start) \(number).\(suffix)"
+            if !isTaken(candidate) { return candidate }
+            number += 1
+        }
+    }
+
     /// Checks a name the owner typed. Windows gives some characters a meaning: `a\b` is a path and `a:b` is
     /// a hidden part of `a`.
     static func path(for name: String, in folder: RemotePath, on platform: HostPlatform) throws(ManageError)

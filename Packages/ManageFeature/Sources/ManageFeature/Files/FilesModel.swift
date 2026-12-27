@@ -8,10 +8,13 @@ final class FilesModel {
     struct Transfer: Equatable {
         enum Direction { case upload, download }
 
-        let name: String
+        var name: String
         let direction: Direction
         var completed: Int64 = 0
         var total: Int64?
+        /// Which of the picked files this is.
+        var position = 1
+        var count = 1
 
         var fraction: Double? {
             guard let total, total > 0 else { return nil }
@@ -34,6 +37,8 @@ final class FilesModel {
     private(set) var isLoading = false
     private(set) var problem: Problem?
     private(set) var transfer: Transfer?
+    /// Waits for the owner's answer.
+    private(set) var conflict: UploadConflict?
     private var files: [RemoteFile] = []
     private var home: RemotePath?
     private var opening: Task<any RemoteFileSystem, any Error>?
@@ -186,28 +191,100 @@ final class FilesModel {
 
     func download(_ file: RemoteFile) {
         let name = DisplayText.line(file.path.name)
-        startTransfer(Transfer(name: name, direction: .download, total: file.size)) {
-            model,
-            system,
-            progress in
-            model.downloaded = try await FileTransfer.download(file, from: system, progress: progress)
+        startTransfer(Transfer(name: name, direction: .download, total: file.size)) { model, system in
+            model.downloaded = try await model.showProgress {
+                try await FileTransfer.download(file, from: system, progress: $0)
+            }
         }
     }
 
-    func upload(_ source: URL) {
-        guard let folder else { return }
-        let transfer = Transfer(name: DisplayText.line(source.lastPathComponent), direction: .upload)
-        startTransfer(transfer) { model, system, progress in
-            let destination = try FileNames.path(
-                for: source.lastPathComponent,
-                in: folder,
-                on: model.runner.host.platform
-            )
-            let isScoped = source.startAccessingSecurityScopedResource()
-            defer { if isScoped { source.stopAccessingSecurityScopedResource() } }
-            try await FileTransfer.upload(source, to: destination, on: system, progress: progress)
-            if model.folder == folder { await model.refresh() }
+    /// Sends the files one after another to the folder that is open now.
+    func upload(_ items: [UploadItem]) {
+        guard let folder, !items.isEmpty else { return }
+        let new = Transfer(name: "", direction: .upload, count: items.count)
+        startTransfer(new) { model, system in
+            // Files that arrived before a problem should show up too.
+            defer {
+                if model.folder == folder { Task { await model.refresh() } }
+            }
+            var choice: UploadChoice?
+            for (index, item) in items.enumerated() {
+                try Task.checkCancellation()
+                model.transfer = Transfer(
+                    name: "",
+                    direction: .upload,
+                    position: index + 1,
+                    count: items.count
+                )
+                try await item.open { source in
+                    try await model.upload(
+                        source,
+                        to: folder,
+                        on: system,
+                        isLast: index == items.count - 1,
+                        choice: &choice
+                    )
+                }
+            }
         }
+    }
+
+    /// - Parameter choice: What the owner chose for an earlier file.
+    private func upload(
+        _ source: URL,
+        to folder: RemotePath,
+        on system: any RemoteFileSystem,
+        isLast: Bool,
+        choice: inout UploadChoice?
+    ) async throws {
+        let platform = runner.host.platform
+        let name = source.lastPathComponent
+        transfer?.name = DisplayText.line(name)
+        var destination = try FileNames.path(for: name, in: folder, on: platform)
+        var replaced: RemoteFile?
+
+        let contents = try await system.contents(of: folder)
+        func present(_ name: String) -> RemoteFile? {
+            contents.first {
+                // Linux tells `a` and `A` apart. The others don't by default.
+                platform == .linux
+                    ? $0.path.name == name : $0.path.name.caseInsensitiveCompare(name) == .orderedSame
+            }
+        }
+        if let taken = present(name) {
+            let canReplace = taken.kind == .file || taken.kind == .link
+            if choice == nil || (choice == .replace && !canReplace) {
+                choice = try await ask(about: name, canReplace: canReplace, isForAll: !isLast)
+            }
+            switch choice {
+            case .replace: replaced = taken
+            case .keepBoth:
+                let free = FileNames.free(name) { present($0) != nil }
+                destination = try FileNames.path(for: free, in: folder, on: platform)
+            case .skip, nil: return
+            }
+        }
+        try await showProgress { [destination, replaced] in
+            try await FileTransfer.upload(
+                source,
+                to: destination,
+                replacing: replaced,
+                on: system,
+                progress: $0
+            )
+        }
+    }
+
+    private func ask(about name: String, canReplace: Bool, isForAll: Bool) async throws -> UploadChoice {
+        let (answers, continuation) = AsyncStream<UploadChoice>.makeStream()
+        conflict = UploadConflict(
+            name: DisplayText.line(name, limit: 120),
+            canReplace: canReplace,
+            isForAll: isForAll
+        ) { continuation.yield($0) }
+        defer { conflict = nil }
+        for await answer in answers { return answer }
+        throw CancellationError()
     }
 
     func cancelTransfer() {
@@ -216,26 +293,31 @@ final class FilesModel {
 
     private func startTransfer(
         _ new: Transfer,
-        _ work:
-            @escaping @MainActor (FilesModel, any RemoteFileSystem, @escaping TransferProgress) async throws
-            -> Void
+        _ work: @escaping @MainActor (FilesModel, any RemoteFileSystem) async throws -> Void
     ) {
         guard transfer == nil else { return }
         transfer = new
         transferTask = Task {
             do {
-                try await reportProgress(to: { completed, total in
-                    self.transfer?.completed = completed
-                    if let total { self.transfer?.total = total }
-                }) {
-                    try await work(self, fileSystem(), $0)
-                }
+                try await work(self, fileSystem())
             } catch {
                 forgetIfClosed(error)
                 if !Task.isCancelled { notice = Problem(error, on: hostName) }
             }
             transfer = nil
         }
+    }
+
+    private func showProgress<Value: Sendable>(
+        of work: (@escaping TransferProgress) async throws -> Value
+    ) async throws -> Value {
+        try await reportProgress(
+            to: { completed, total in
+                self.transfer?.completed = completed
+                if let total { self.transfer?.total = total }
+            },
+            during: work
+        )
     }
 
     /// Passes on only the newest report, so a fast transfer can't flood the screen with updates.
