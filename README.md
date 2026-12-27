@@ -12,7 +12,13 @@ See and control the screen, use the terminal, move files and manage Macs, Window
 
 [Features](#features) · [Connect a computer](#connect-a-computer) · [Troubleshooting](#troubleshooting) · [Security](#security)
 
-<!-- Picture: home.png, screen.png, terminal.png -->
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/home.png" width="250" alt="Home with five computers, four of them on"><br><sub>All computers</sub></td>
+    <td align="center"><img src="docs/images/computer.png" width="250" alt="A Mac mini with its health and buttons for screen, terminal, files and power"><br><sub>One computer</sub></td>
+    <td align="center"><img src="docs/images/screen.png" width="250" alt="The screen of a MacBook Pro with controls below it"><br><sub>Live screen</sub></td>
+  </tr>
+</table>
 
 </div>
 
@@ -28,9 +34,14 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Every computer in one list**, with its picture and status: on, busy, asleep or out of reach. Laptops also show their battery.
 - **Continue where you left off:** one button opens the screen of the computer you used last.
 - **Wake** a sleeping computer through another one that is on in the same network.
-- Light and dark mode.
+- **Light and dark mode**, following your iPhone.
 
-<!-- Picture: home.png, home-dark.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/opening.gif" width="250" alt="The logo turns and opens into Home"><br><sub>Opening the app</sub></td>
+    <td align="center"><img src="docs/images/home-dark.png" width="250" alt="Home in dark mode"><br><sub>Dark mode</sub></td>
+  </tr>
+</table>
 
 ### Live screen
 
@@ -41,7 +52,12 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Shared clipboard:** copy text from the computer or send it there.
 - **Turn it sideways** for a larger picture.
 
-<!-- Picture: screen.png, screen-dark.png, screen-sideways.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/screen-dark.png" width="190" alt="The live screen in dark mode"><br><sub>Upright, with the trackpad below</sub></td>
+    <td align="center"><img src="docs/images/screen-sideways.png" width="560" alt="The live screen turned sideways with a toolbar on the right"><br><sub>Sideways</sub></td>
+  </tr>
+</table>
 
 <details>
 <summary>All gestures</summary>
@@ -68,7 +84,11 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **A full terminal** is one tap away, with a row for esc, tab, ctrl, alt, arrows and symbols.
 - **Asks first** before it pastes several lines, opens a link or lets a program copy to your clipboard.
 
-<!-- Picture: terminal.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/terminal.png" width="250" alt="Commands as bubbles with their output below"><br><sub>Commands and their output</sub></td>
+  </tr>
+</table>
 
 ### Files
 
@@ -77,7 +97,13 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Upload** photos, videos and several files at once. If a name already exists, you choose to keep both, replace or skip.
 - **Download** to your iPhone, then share or save.
 
-<!-- Picture: files.png, preview.png, upload.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/files.png" width="250" alt="A folder with small pictures of its files"><br><sub>Files</sub></td>
+    <td align="center"><img src="docs/images/preview.png" width="250" alt="A photo opened in the app"><br><sub>Preview</sub></td>
+    <td align="center"><img src="docs/images/upload.png" width="250" alt="Three files being uploaded, with progress"><br><sub>Upload</sub></td>
+  </tr>
+</table>
 
 ### Manage
 
@@ -86,7 +112,12 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Power:** lock, sleep, restart or shut down. Each asks first.
 - **Saved commands:** keep the scripts you run often and start them with one tap.
 
-<!-- Picture: computer.png, processes.png or power.png, pictures.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/power.png" width="250" alt="Lock, sleep, restart and shut down"><br><sub>Power</sub></td>
+    <td align="center"><img src="docs/images/pictures.png" width="250" alt="The list of pictures for a computer"><br><sub>Choosing a picture</sub></td>
+  </tr>
+</table>
 
 ### A picture for every computer
 
@@ -183,7 +214,11 @@ The script ends with a **QR code**. Leave it on the screen. [Everything the scri
 
 ### 4. Scan the code
 
-<!-- Picture: add-computer.png -->
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/add-computer.png" width="250" alt="Start on the computer you want to add: three steps and a button that opens the camera"><br><sub>Adding a computer</sub></td>
+  </tr>
+</table>
 
 1. In the app, tap **+**, then **Open the camera**.
 2. Point the iPhone at the QR code on the computer.
