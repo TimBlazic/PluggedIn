@@ -12,8 +12,12 @@ extension MacAdapter {
             .macBook
         } else if text.contains("iMac") {
             .iMac
-        } else if text.contains("Mac mini") || text.contains("Mac Studio") {
+        } else if text.contains("Mac mini") {
             .macMini
+        } else if text.contains("Mac Studio") {
+            .macStudio
+        } else if text.contains("Mac Pro") {
+            .macPro
         } else {
             nil
         }
@@ -25,21 +29,22 @@ extension WindowsAdapter {
         RemoteCommand(script: "(Get-CimInstance Win32_SystemEnclosure).ChassisTypes")
     }
 
-    func machineKind(from result: CommandResult) -> MachineKind? {
-        switch MachineKind(chassis: result) {
-        case .server: .desktop
-        case let kind: kind
-        }
-    }
+    func machineKind(from result: CommandResult) -> MachineKind? { MachineKind(chassis: result) }
 }
 
 extension LinuxAdapter {
-    /// A Raspberry Pi and most virtual computers have no such file or no useful number in it.
+    /// A PC has the chassis type and a small board the model, which ends in a zero byte. Most virtual computers
+    /// have neither.
     var machineCommand: RemoteCommand {
-        RemoteCommand(script: "cat /sys/class/dmi/id/chassis_type 2>/dev/null; exit 0")
+        RemoteCommand(
+            script:
+                "cat /sys/class/dmi/id/chassis_type /proc/device-tree/model 2>/dev/null | tr -d '\\000'; exit 0"
+        )
     }
 
-    func machineKind(from result: CommandResult) -> MachineKind? { MachineKind(chassis: result) }
+    func machineKind(from result: CommandResult) -> MachineKind? {
+        result.outputText.hasPrefix("Raspberry Pi") ? .raspberryPi : MachineKind(chassis: result)
+    }
 }
 
 extension MachineKind {
@@ -50,7 +55,8 @@ extension MachineKind {
         }
         switch type {
         case 8...10, 14, 30...32: self = .laptop
-        case 3...7, 13, 15, 16, 24, 35, 36: self = .desktop
+        case 3...7, 13, 15, 16, 24: self = .desktop
+        case 35, 36: self = .miniPC
         case 17, 23, 25, 28, 29: self = .server
         default: return nil
         }
