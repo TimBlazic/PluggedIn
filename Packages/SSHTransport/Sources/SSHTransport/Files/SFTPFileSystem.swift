@@ -12,11 +12,15 @@ struct SFTPFileSystem: RemoteFileSystem {
         static let requests = 64
         static let folderEntries = 100_000
         static let nameBytes = 1024
+        /// How much a file may grow during a download, so that a computer can't fill the phone with one that
+        /// never ends.
+        static let growth: Int64 = 100 * 1024 * 1024
     }
 
     private let channel: any Channel
+    private let platform: HostPlatform
 
-    static func open(over connection: SSHConnection) async throws -> SFTPFileSystem {
+    static func open(over connection: SSHConnection, platform: HostPlatform) async throws -> SFTPFileSystem {
         let started = Deferred<Void>()
         let channel = try await connection.openChannel(autoRead: true) { [SFTPHandler(started: started)] }
         channel.request(SSHChannelRequestEvent.SubsystemRequest(subsystem: "sftp", wantReply: true))
@@ -26,7 +30,7 @@ struct SFTPFileSystem: RemoteFileSystem {
             channel.close(promise: nil)
             throw error
         }
-        return SFTPFileSystem(channel: channel)
+        return SFTPFileSystem(channel: channel, platform: platform)
     }
 
     func homeDirectory() async throws -> RemotePath {
@@ -49,7 +53,7 @@ struct SFTPFileSystem: RemoteFileSystem {
                 guard let text = name.text, text.utf8.count <= Limit.nameBytes,
                     let path = folder.appending(text)
                 else { continue }
-                files.append(RemoteFile(path: path, attributes: name.attributes))
+                files.append(RemoteFile(path: path, attributes: name.attributes, platform: platform))
             }
             count += names.count
             guard count <= Limit.folderEntries else {
@@ -71,6 +75,7 @@ struct SFTPFileSystem: RemoteFileSystem {
     func download(
         _ file: RemotePath,
         to destination: URL,
+        maximumBytes: Int64?,
         progress: @escaping TransferProgress
     ) async throws {
         try Data().write(to: destination, options: .withoutOverwriting)
@@ -79,8 +84,14 @@ struct SFTPFileSystem: RemoteFileSystem {
             defer { try? output.close() }
             var completed: Int64 = 0
             try await readChunks(of: file) { chunk, total in
-                try output.write(contentsOf: Data(buffer: chunk))
                 completed += Int64(chunk.readableBytes)
+                let grown = min(total ?? 0, .max - Limit.growth) + Limit.growth
+                guard completed <= min(maximumBytes ?? .max, grown) else {
+                    throw RemoteFileError.failed(
+                        message: "The file is larger than the computer first said. The download was stopped."
+                    )
+                }
+                try output.write(contentsOf: Data(buffer: chunk))
                 progress(completed, total)
             }
             try output.close()
@@ -93,6 +104,7 @@ struct SFTPFileSystem: RemoteFileSystem {
     func upload(
         _ source: URL,
         to destination: RemotePath,
+        permissions: UInt16?,
         progress: @escaping TransferProgress
     ) async throws {
         let input = try FileHandle(forReadingFrom: source)
@@ -102,7 +114,9 @@ struct SFTPFileSystem: RemoteFileSystem {
         var chunk = try input.read(upToCount: Limit.chunk)
 
         let handle = try await creating(destination) {
-            try await openHandle(.open(destination.description, .createNew))
+            try await openHandle(
+                .open(destination.description, .createNew, permissions: permissions.map { _ in 0o600 })
+            )
         }
         var isClosing = false
         do {
@@ -120,6 +134,10 @@ struct SFTPFileSystem: RemoteFileSystem {
                 try Self.requireSuccess(try await oldest.reply.value())
                 completed += Int64(oldest.count)
                 progress(completed, total)
+            }
+            if let permissions {
+                // Some drives have no permissions. Elsewhere, a refusal leaves the file to its owner alone.
+                _ = try await response(to: .setPermissions(handle, permissions))
             }
             // Some systems report a full disk only now.
             isClosing = true
@@ -320,12 +338,13 @@ extension SFTPAttributes {
 }
 
 extension RemoteFile {
-    fileprivate init(path: RemotePath, attributes: SFTPAttributes) {
+    fileprivate init(path: RemotePath, attributes: SFTPAttributes, platform: HostPlatform) {
         self.init(
             path: path,
             kind: attributes.kind ?? .other,
             size: attributes.size.flatMap(Int64.init(exactly:)),
-            modified: attributes.modified.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            modified: attributes.modified.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            permissions: platform == .windows ? nil : attributes.permissions.map { UInt16($0 & 0o777) }
         )
     }
 }

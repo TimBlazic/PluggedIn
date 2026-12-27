@@ -10,7 +10,9 @@ enum SFTPRequest: Sendable {
     case linkAttributes(String)
     case openFolder(String)
     case readFolder(ByteBuffer)
-    case open(String, SFTPOpenMode)
+    /// Permissions apply only to a file this creates.
+    case open(String, SFTPOpenMode, permissions: UInt16? = nil)
+    case setPermissions(ByteBuffer, UInt16)
     case read(ByteBuffer, offset: UInt64, length: UInt32)
     case write(ByteBuffer, offset: UInt64, ByteBuffer)
     case close(ByteBuffer)
@@ -37,10 +39,13 @@ enum SFTPRequest: Sendable {
             body.writeSFTPString(path)
         case .readFolder(let handle), .close(let handle):
             body.writeSFTPString(handle)
-        case .open(let path, let mode):
+        case .open(let path, let mode, let permissions):
             body.writeSFTPString(path)
             body.writeInteger(mode.rawValue)
-            body.writeInteger(UInt32(0))
+            body.writeSFTPAttributes(permissions: permissions)
+        case .setPermissions(let handle, let permissions):
+            body.writeSFTPString(handle)
+            body.writeSFTPAttributes(permissions: permissions)
         case .read(let handle, let offset, let length):
             body.writeSFTPString(handle)
             body.writeInteger(offset)
@@ -71,6 +76,7 @@ enum SFTPRequest: Sendable {
         case .read: 5
         case .write: 6
         case .linkAttributes: 7
+        case .setPermissions: 10
         case .openFolder: 11
         case .readFolder: 12
         case .removeFile: 13
@@ -194,6 +200,11 @@ extension ByteBuffer {
     fileprivate mutating func writeSFTPString(_ text: String) {
         writeInteger(UInt32(text.utf8.count))
         writeString(text)
+    }
+
+    fileprivate mutating func writeSFTPAttributes(permissions: UInt16?) {
+        writeInteger(UInt32(permissions == nil ? 0 : 0x4))
+        if let permissions { writeInteger(UInt32(permissions)) }
     }
 
     fileprivate mutating func writeSFTPString(_ bytes: ByteBuffer) {

@@ -105,6 +105,55 @@ struct FileTests {
         #expect(try await files.read(path("/grown"), maximumBytes: .max) == data)
     }
 
+    @Test func onlyTheOwnerCanOpenAnUploadUntilItIsComplete() async throws {
+        try randomData(4 * 1024 * 1024).write(to: local)
+        let (server, files) = try await open()
+        defer { server.stop() }
+        let copy = remote.appending(path: "copy").path
+        let during = Mutex<Set<Int>>([])
+        try await files.upload(local, to: path("/copy"), permissions: 0o640) { completed, total in
+            guard completed < total ?? 0 else { return }
+            let mode = try? FileManager.default.attributesOfItem(atPath: copy)[.posixPermissions] as? Int
+            during.withLock { _ = $0.insert(mode ?? -1) }
+        }
+        #expect(during.withLock { $0 } == [0o600])
+        #expect(try await files.contents(of: .root).map(\.permissions) == [0o640])
+    }
+
+    @Test func stopsADownloadThatIsLargerThanAllowed() async throws {
+        try randomData(300_000).write(to: remote.appending(path: "big"))
+        let (server, files) = try await open()
+        defer { server.stop() }
+        await #expect(throws: RemoteFileError.self) {
+            try await files.download(path("/big"), to: local, maximumBytes: 299_999) { _, _ in }
+        }
+        #expect(!FileManager.default.fileExists(atPath: local.path))
+        try await files.download(path("/big"), to: local, maximumBytes: 300_000) { _, _ in }
+        #expect(FileManager.default.fileExists(atPath: local.path))
+    }
+
+    @Test func stopsADownloadThatNeverEnds() async throws {
+        let part = ByteBuffer(repeating: 0, count: 32 * 1024)
+        let (server, files) = try await open { packet in
+            var packet = packet
+            guard let type = packet.readInteger(as: UInt8.self), type == 5,
+                let id = packet.readInteger(as: UInt32.self)
+            else { return nil }
+            return [
+                reply(103, id) {
+                    $0.writeInteger(UInt32(part.readableBytes))
+                    $0.writeImmutableBuffer(part)
+                }
+            ]
+        }
+        defer { server.stop() }
+        try Data("x".utf8).write(to: remote.appending(path: "endless"))
+        await #expect(throws: RemoteFileError.self) {
+            try await files.download(path("/endless"), to: local) { _, _ in }
+        }
+        #expect(!FileManager.default.fileExists(atPath: local.path))
+    }
+
     @Test func neverOverwrites() async throws {
         let old = Data("old".utf8)
         for name in ["a", "b"] { try old.write(to: remote.appending(path: name)) }
