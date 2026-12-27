@@ -54,8 +54,10 @@ final class FakeRFBServer: Tunnel {
             _ = try await read(1)
             try await write(RFBMessage.uint32(0))
             try await describeScreen(width: width, height: height)
-            if version == "003.889" { _ = try await read(MacPasteboard.startWatching.count) }
-            _ = try await read(RFBMessage.setPixelFormat.count + RFBMessage.setEncodings.count + 10)
+            let isMac = version == "003.889"
+            if isMac { _ = try await read(MacPasteboard.startWatching.count) }
+            let encodings = RFBMessage.setEncodings(withAppleTiles: isMac)
+            _ = try await read(RFBMessage.setPixelFormat.count + encodings.count + 10)
         }
 
         func describeScreen(width: Int, height: Int) async throws {

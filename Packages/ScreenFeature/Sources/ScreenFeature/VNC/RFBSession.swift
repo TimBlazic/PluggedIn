@@ -23,9 +23,12 @@ actor RFBSession {
     private var server = Server(isMac: false)
     private var framebuffer: VNCFramebuffer?
     private var zrle: ZRLEDecoder?
+    /// `nil` for anything but a Mac, and after a picture it couldn't read.
+    private var appleTiles: AppleTileDecoder?
     /// The surface is new and the owner hasn't seen it.
     private var isFrameNew = true
     private var isReadingUpdate = false
+    private var needsWholePicture = false
     private var updates = 0
 
     /// - Parameter reminderInterval: How long to wait for a change before asking for it again.
@@ -51,9 +54,12 @@ actor RFBSession {
 
         framebuffer = try VNCFramebuffer(size: size)
         zrle = try ZRLEDecoder()
-        if server.isMac { try await connection.send(MacPasteboard.startWatching) }
+        if server.isMac {
+            appleTiles = AppleTileDecoder()
+            try await connection.send(MacPasteboard.startWatching)
+        }
         try await connection.send(
-            RFBMessage.setPixelFormat + RFBMessage.setEncodings
+            RFBMessage.setPixelFormat + RFBMessage.setEncodings(withAppleTiles: server.isMac)
                 + RFBMessage.updateRequest(for: size, incremental: false)
         )
         return server
@@ -184,18 +190,20 @@ actor RFBSession {
                 try await reader.skip(3 + screens * 16)
                 // The upper left corner holds a status here. Anything but 0 leaves the size as it was.
                 if rect.origin.y == 0 { try resize(to: rect.size) }
-            case .raw, .copyRect, .zrle, .lastRect:
-                try await draw(rect, encoding)
+            case .raw, .copyRect, .zrle, .appleTiles, .lastRect:
+                guard try await draw(rect, encoding) else { continue }
                 changed.append(rect)
                 if changed.count > Self.maximumReportedRects { changed = [changed.bounds] }
             }
         }
 
         guard let framebuffer else { return }
+        if framebuffer.size != currentSize { needsWholePicture = true }
         // Not any sooner: a Mac forgets a request that comes while it is still sending an update.
         try await connection.send(
-            RFBMessage.updateRequest(for: framebuffer.size, incremental: framebuffer.size == currentSize)
+            RFBMessage.updateRequest(for: framebuffer.size, incremental: !needsWholePicture)
         )
+        needsWholePicture = false
         guard !changed.isEmpty else { return }
         report(isFrameNew ? .resized(framebuffer.frame) : .updated(framebuffer.frame, changed: changed))
         isFrameNew = false
@@ -207,7 +215,8 @@ actor RFBSession {
         isFrameNew = true
     }
 
-    private func draw(_ rect: ScreenRect, _ encoding: RFBMessage.Encoding) async throws {
+    /// - Returns: Whether the picture changed.
+    private func draw(_ rect: ScreenRect, _ encoding: RFBMessage.Encoding) async throws -> Bool {
         guard let framebuffer, framebuffer.contains(rect) else { throw RFBError.malformed }
         switch encoding {
         case .copyRect:
@@ -218,8 +227,28 @@ actor RFBSession {
             guard length <= ZRLEDecoder.maximumLength(for: rect.size) else { throw RFBError.malformed }
             let packed = try await reader.bytes(length)
             try zrle?.decode(packed, into: rect, of: framebuffer)
-        default:
+        case .appleTiles where server.isMac:
+            return try await drawAppleTiles(rect, in: framebuffer)
+        case .raw:
             try await drawRaw(rect, in: framebuffer)
+        default:
+            throw RFBError.malformed
+        }
+        return true
+    }
+
+    /// If a picture can't be read, the Mac is asked for one in the public encoding instead.
+    private func drawAppleTiles(_ rect: ScreenRect, in framebuffer: VNCFramebuffer) async throws -> Bool {
+        let length = Int(try await reader.uint32())
+        guard length <= AppleTileDecoder.maximumLength(for: rect.size) else { throw RFBError.malformed }
+        let body = try await reader.bytes(length)
+        do {
+            return try appleTiles?.decode(body, into: rect, of: framebuffer) ?? false
+        } catch {
+            appleTiles = nil
+            needsWholePicture = true
+            try await connection.send(RFBMessage.setEncodings(withAppleTiles: false))
+            return true
         }
     }
 
