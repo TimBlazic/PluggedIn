@@ -5,10 +5,15 @@ import SwiftUI
 
 /// What the owner sees when the app starts: the socket, whose slots turn once the app is unlocked, and then the
 /// way through one of them. The content doesn't exist before that.
+///
+/// It waits until the app is active again, because the Face ID prompt covers it and holds up its animation.
 struct SplashView<Content: View>: View {
     let lock: AppLock
+    /// From here on the content exists and has to be covered while the app is locked or inactive.
+    @Binding var hasOpened: Bool
     @ViewBuilder let content: () -> Content
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var socket = SocketShape(scale: 0, turn: 0)
     @State private var screen = CGSize.zero
@@ -31,7 +36,7 @@ struct SplashView<Content: View>: View {
                 .contentShape(.rect)
                 .onTapGesture(perform: skip)
             }
-            if lock.hasBeenUnlocked {
+            if hasOpened {
                 content()
                     .scaleEffect(isContentShown || reducesMotion ? 1 : 0.96)
                     .opacity(isContentShown ? 1 : 0)
@@ -44,10 +49,12 @@ struct SplashView<Content: View>: View {
             await Self.untilIdle()
             arrive()
         }
-        .task(id: [lock.hasBeenUnlocked, hasArrived]) {
-            if lock.hasBeenUnlocked, hasArrived { await open() }
+        .task(id: canOpen) {
+            if canOpen { await open() }
         }
     }
+
+    private var canOpen: Bool { hasArrived && scenePhase == .active && lock.state == .unlocked }
 
     private var name: some View {
         Text(verbatim: "Plugged In")
@@ -72,7 +79,9 @@ struct SplashView<Content: View>: View {
     }
 
     private func open() async {
-        // The content was just created, which takes a moment too.
+        guard !hasOpened else { return }
+        hasOpened = true
+        // Creating the content takes a moment too.
         await Self.untilIdle()
         guard !isDone else { return }
         if reducesMotion {
@@ -106,7 +115,7 @@ struct SplashView<Content: View>: View {
     }
 
     private func skip() {
-        guard lock.hasBeenUnlocked, !isDone else { return }
+        guard hasOpened, !isDone else { return }
         withAnimation(.easeOut(duration: 0.15), { isContentShown = true }, completion: finish)
     }
 
@@ -119,8 +128,11 @@ struct SplashView<Content: View>: View {
 
 #if DEBUG
     #Preview {
+        @Previewable @State var hasOpened = false
         let lock = AppLock(owner: FakeOwnerAuthenticator())
-        SplashView(lock: lock) { Text(verbatim: "Home").frame(maxWidth: .infinity, maxHeight: .infinity) }
-            .task { await lock.unlock() }
+        SplashView(lock: lock, hasOpened: $hasOpened) {
+            Text(verbatim: "Home").frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .task { await lock.unlock() }
     }
 #endif

@@ -7,6 +7,7 @@ struct PluggedInApp: App {
     @State private var model: AppModel
     @State private var lock: AppLock
     @State private var privacyCover: PrivacyCover
+    @State private var hasOpened = false
 
     init() {
         let dependencies = AppDependencies.forLaunch()
@@ -18,7 +19,7 @@ struct PluggedInApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SplashView(lock: lock) {
+            SplashView(lock: lock, hasOpened: $hasOpened) {
                 HomeView(app: model).environment(model).environment(lock)
             }
         }
@@ -30,10 +31,11 @@ struct PluggedInApp: App {
             }
         }
         .onChange(of: lock.state) { updateCover() }
+        .onChange(of: hasOpened) { updateCover() }
     }
 
     private func updateCover() {
-        if !lock.hasBeenUnlocked {
+        if !hasOpened {
             // There is nothing to hide yet, and the splash asks to unlock by itself.
             privacyCover.hide()
         } else if lock.state != .unlocked {

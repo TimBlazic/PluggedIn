@@ -28,11 +28,17 @@ final class PrivacyCover {
         }
     }
 
+    /// The app can be used at once, while the old window fades away. Covering it again makes a new one.
     func hide() {
         guard let window else { return }
-        window.isHidden = true
         self.window = nil
-        coveredWindow?.makeKey()
+        window.isUserInteractionEnabled = false
+        if window.isKeyWindow { coveredWindow?.makeKey() }
+        UIView.animate(withDuration: 0.25) {
+            window.alpha = 0
+        } completion: { _ in
+            window.isHidden = true
+        }
     }
 
     private func makeWindow(in scene: UIWindowScene) -> UIWindow {
