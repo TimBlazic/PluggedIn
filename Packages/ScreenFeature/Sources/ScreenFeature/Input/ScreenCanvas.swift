@@ -26,9 +26,13 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     private var keyboard: KeyboardInput { controls.keyboard }
 
     private let marker = UIImageView(image: UIImage(systemName: "cursorarrow"))
+    private let drag = UIPanGestureRecognizer()
     private let twoFingerPan = UIPanGestureRecognizer()
     private let pinch = UIPinchGestureRecognizer()
+    /// Where the finger landed. A drag is recognized only after the finger moved.
+    private var dragStart = CGPoint.zero
     private var lastHoldPlace: CGPoint?
+    private var blockedSwipes: [UIGestureRecognizer] = []
 
     /// The canvas always listens for a hardware keyboard, so without the phone's keyboard it asks for an
     /// empty one.
@@ -75,6 +79,22 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { becomeFirstResponder() }
+        blockBackSwipe(window != nil)
+    }
+
+    /// Swiping across the computer's screen must not close it. The back button still does.
+    private func blockBackSwipe(_ isBlocked: Bool) {
+        if isBlocked, blockedSwipes.isEmpty {
+            let controller = sequence(first: self as UIResponder, next: \.next)
+                .lazy.compactMap { $0 as? UINavigationController }.first
+            let swipes = [
+                controller?.interactivePopGestureRecognizer,
+                controller?.interactiveContentPopGestureRecognizer,
+            ]
+            blockedSwipes = swipes.compactMap(\.self).filter(\.isEnabled)
+        }
+        for swipe in blockedSwipes { swipe.isEnabled = !isBlocked }
+        if !isBlocked { blockedSwipes = [] }
     }
 
     func letGo() {
@@ -131,7 +151,7 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(tappedWithTwoFingers))
         twoFingerTap.numberOfTouchesRequired = 2
 
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+        drag.addTarget(self, action: #selector(dragged))
         drag.maximumNumberOfTouches = 1
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
         hold.minimumPressDuration = 0.35
@@ -165,9 +185,8 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         gesture.setTranslation(.zero, in: self)
         switch gesture.state {
         case .began:
-            // The gesture is recognized only after the finger moved, but the drag starts where it landed.
-            pointer.dragBegan(at: CGPoint(x: place.x - movement.x, y: place.y - movement.y))
-            pointer.dragMoved(to: place, by: CGVector(dx: movement.x, dy: movement.y))
+            pointer.dragBegan(at: dragStart)
+            pointer.dragMoved(to: place, by: CGVector(dx: place.x - dragStart.x, dy: place.y - dragStart.y))
         case .changed:
             pointer.dragMoved(to: place, by: CGVector(dx: movement.x, dy: movement.y))
         case .ended, .cancelled, .failed:
@@ -218,19 +237,16 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         gesture is UILongPressGestureRecognizer ? pointer.mode == .trackpad : true
     }
 
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gesture === drag, drag.numberOfTouches == 0 { dragStart = touch.location(in: self) }
+        return true
+    }
+
     func gestureRecognizer(
         _ gesture: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
         let pair: Set = [gesture, other]
         return pair == [twoFingerPan, pinch]
-    }
-
-    /// Swiping across the computer's screen must not close it. The back button still does.
-    func gestureRecognizer(
-        _ gesture: UIGestureRecognizer,
-        shouldBeRequiredToFailBy other: UIGestureRecognizer
-    ) -> Bool {
-        other.view !== self && other is UIPanGestureRecognizer
     }
 }
