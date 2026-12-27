@@ -4,6 +4,8 @@ import PluggedInCore
 /// The messages the phone sends.
 enum RFBMessage {
     enum Encoding: Int32, CaseIterable {
+        /// Apple's own, which only Macs know.
+        case appleTiles = 0x3F3
         case zrle = 16
         case copyRect = 1
         case raw = 0
@@ -16,9 +18,12 @@ enum RFBMessage {
     static let setPixelFormat: [UInt8] =
         [0, 0, 0, 0] + [32, 24, 0, 1] + [0, 255, 0, 255, 0, 255] + [16, 8, 0] + [0, 0, 0]
 
-    static let setEncodings: [UInt8] =
-        [2, 0] + uint16(Encoding.allCases.count)
-        + Encoding.allCases.flatMap { uint32(UInt32(bitPattern: $0.rawValue)) }
+    /// The computer uses the first encoding it knows.
+    static func setEncodings(withAppleTiles: Bool) -> [UInt8] {
+        let encodings = Encoding.allCases.filter { withAppleTiles || $0 != .appleTiles }
+        return [2, 0] + uint16(encodings.count)
+            + encodings.flatMap { uint32(UInt32(bitPattern: $0.rawValue)) }
+    }
 
     static func updateRequest(for size: ScreenSize, incremental: Bool) -> [UInt8] {
         [3, incremental ? 1 : 0] + uint16(0) + uint16(0) + uint16(size.width) + uint16(size.height)

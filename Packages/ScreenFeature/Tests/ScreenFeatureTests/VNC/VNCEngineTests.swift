@@ -104,6 +104,28 @@ struct VNCEngineTests {
         await server.close()
     }
 
+    @Test func asksForThePublicEncodingWhenAppleTilesCannotBeRead() async throws {
+        let (engine, server) = try await connect { [red] peer in
+            try await peer.welcome(width: 2, height: 2, version: "003.889")
+            let broken: [UInt8] = [0, 0, 0, 2, 9, 9]
+            try await peer.update(WireRect.header(0, 0, 2, 2, encoding: 0x3F3) + broken)
+            let encodings = RFBMessage.setEncodings(withAppleTiles: false)
+            #expect(try await peer.read(encodings.count) == encodings)
+            #expect(
+                try await peer.read(10)
+                    == RFBMessage.updateRequest(for: .init(width: 2, height: 2), incremental: false)
+            )
+            try await peer.update(WireRect.raw(0, 0, 2, 2, pixel: red))
+            try await peer.waitForClient()
+        }
+        var events = engine.events.makeAsyncIterator()
+        guard case .resized = await events.next() else { throw Unexpected() }
+        guard case .updated(let frame, _) = await events.next() else { throw Unexpected() }
+        #expect(frame.pixel(1, 1) == .red)
+        await engine.stop()
+        await server.close()
+    }
+
     @Test func asksAgainWhenARequestGotLost() async throws {
         let (engine, server) = try await connect(
             VNCEngine(reminderInterval: .milliseconds(50))

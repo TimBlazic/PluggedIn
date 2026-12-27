@@ -24,6 +24,7 @@ nonisolated struct Library: Identifiable, Hashable {
     static let all = [
         Library("FreeRDP"),
         Library("OpenSSL"),
+        Library(mit: "remotex", text: "remotex-MIT"),
         Library("swift-asn1", notice: "SwiftASN1-Notice"),
         Library("swift-atomics"),
         Library("swift-collections"),
