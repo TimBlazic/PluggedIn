@@ -25,7 +25,7 @@ See and control the screen, use the terminal, move files and manage Macs, Window
 Everything travels through one SSH connection inside your own [Tailscale](https://tailscale.com) network. There is no Plugged In server or account, and no app of ours to install on your computers.
 
 > [!NOTE]
-> **Early development.** Plugged In has been tested with a real iPhone and a real Mac. Windows and Linux are built and covered by automated tests, but nobody has used the app with a real Windows or Linux computer yet. Expect rough edges there.
+> **Early development.** Expect rough edges.
 
 ## Features
 
