@@ -88,7 +88,7 @@
 
         public func openFiles() async throws -> any RemoteFileSystem {
             guard !isClosed else { throw HostConnectionError.closed }
-            return InMemoryFileSystem()
+            return InMemoryFileSystem.demo
         }
 
         public func waitUntilClosed() async {

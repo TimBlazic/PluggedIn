@@ -41,7 +41,7 @@ enum FilePreview: Sendable {
             guard (file.size ?? 0) <= maximumImageBytes else { throw tooLarge }
             let data = try await files.read(file.path, maximumBytes: maximumImageBytes + 1)
             guard data.count <= maximumImageBytes else { throw tooLarge }
-            return .image(try await decodeImage(data))
+            return .image(try await decodeImage(data, pixels: shownPixels))
         }
         let data = try await files.read(file.path, maximumBytes: maximumTextBytes + 1)
         return try text(from: data)
@@ -81,8 +81,13 @@ enum FilePreview: Sendable {
         return String(data: data, encoding: .windowsCP1252)
     }
 
+    /// - Parameter onlyEmbedded: Uses only the thumbnail inside the file, for data that is cut off.
     @concurrent
-    private static func decodeImage(_ data: Data) async throws -> CGImage {
+    static func decodeImage(
+        _ data: Data,
+        pixels: Int,
+        onlyEmbedded: Bool = false
+    ) async throws -> CGImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }),
             imageTypes.contains(type),
@@ -93,10 +98,11 @@ enum FilePreview: Sendable {
         // A small file can unpack into a picture that fills the phone's memory.
         guard width <= maximumPixels / height else { throw tooLarge }
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailFromImageAlways: !onlyEmbedded,
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: shownPixels,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw unreadable

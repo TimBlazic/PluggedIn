@@ -109,7 +109,8 @@ Sideways, the computer's screen is centered on black. A vertical toolbar (`#1C1C
 
 ## Files and processes
 
-- Rows from 128 with the name on the left and the size, item count or processor use on the right. No icons and no dividers.
+- Rows from 128 with the name on the left and the size or processor use on the right. No dividers.
+- Each file starts with a square of 44, corner radius 10: a small picture of its contents, or a symbol for its type on Fill. Folders are a solid folder in Ink.
 - Tapping a process replaces its number with a "Quit" button.
 - The bottom bar searches. Files has an upload button in the header.
 
