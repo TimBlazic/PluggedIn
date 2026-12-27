@@ -40,6 +40,10 @@ final class FilesModel {
     private var transferTask: Task<Void, Never>?
     private var loadID = 0
     private let runner: HostRunner
+    @ObservationIgnored private(set) lazy var thumbnails = Thumbnails(runner: runner) { [weak self] in
+        guard let self else { throw CancellationError() }
+        return try await fileSystem()
+    }
 
     init(runner: HostRunner) {
         self.runner = runner
@@ -267,6 +271,7 @@ final class FilesModel {
         loadID += 1
         downloaded = nil
         closePreview()
+        thumbnails.removeAll()
         let running = transferTask
         running?.cancel()
         let ended = opening

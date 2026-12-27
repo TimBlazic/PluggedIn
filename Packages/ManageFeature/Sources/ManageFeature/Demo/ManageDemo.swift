@@ -1,6 +1,7 @@
 #if DEBUG
     import Foundation
     import PluggedInCore
+    import UIKit
 
     /// Made-up answers for previews and the app's demo mode. Pass ``respond(_:_:)`` to `FakeHostConnector`.
     public enum ManageDemo {
@@ -11,10 +12,32 @@
             if command == system.processListCommand { return output(processes(of: host.platform)) }
             if command == system.machineCommand { return output("") }
             if command == system.diskLockCommand { return output("filevault true\nversion 26.2\n") }
+            if case .script(let text) = command.body, text.contains("qlmanage") {
+                return CommandResult(exitStatus: 0, standardOutput: thumbnail(wide: text.contains(".jpg")))
+            }
             if case .script(let text) = command.body, !text.contains("pluggedin:") {
                 return output("Demo computers don't run commands.\n")
             }
             return output(Reply.done.line + "\n")
+        }
+
+        /// A landscape or a page of text.
+        private static func thumbnail(wide: Bool) -> Data {
+            let size = wide ? CGSize(width: 180, height: 135) : CGSize(width: 135, height: 180)
+            return UIGraphicsImageRenderer(size: size).pngData { context in
+                (wide ? UIColor.systemTeal : .white).setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                (wide ? UIColor.systemGreen : .lightGray).setFill()
+                if wide {
+                    context.cgContext.fillEllipse(in: CGRect(x: -40, y: 80, width: 260, height: 160))
+                } else {
+                    for line in 0..<9 {
+                        context.fill(
+                            CGRect(x: 18, y: 20 + line * 17, width: line % 4 == 3 ? 60 : 99, height: 6)
+                        )
+                    }
+                }
+            }
         }
 
         private static func output(_ text: String) -> CommandResult {

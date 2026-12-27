@@ -10,7 +10,11 @@
         private let home: RemotePath
         private var nodes: [RemotePath: Node]
 
-        public init(home: String = "/Users/demo", files: [String: String] = ["notes.txt": "Hello"]) {
+        public init(
+            home: String = "/Users/demo",
+            files: [String: String] = ["notes.txt": "Hello"],
+            folders: [String] = []
+        ) {
             guard let home = RemotePath(home) else { preconditionFailure("Invalid home folder") }
             var nodes: [RemotePath: Node] = [:]
             var folder: RemotePath? = home
@@ -22,8 +26,23 @@
                 guard let path = home.appending(name) else { preconditionFailure("Invalid file name") }
                 nodes[path] = .file(Data(text.utf8))
             }
+            for name in folders {
+                guard let path = home.appending(name) else { preconditionFailure("Invalid folder name") }
+                nodes[path] = .folder
+            }
             self.home = home
             self.nodes = nodes
+        }
+
+        /// A home folder with a few kinds of files, for the demo.
+        public static var demo: InMemoryFileSystem {
+            InMemoryFileSystem(
+                files: [
+                    "notes.txt": "Hello", "IMG_4021.jpg": "", "Invoice.pdf": "", "Budget.xlsx": "",
+                    "Interview.m4a": "", "backup.zip": "", "main.swift": "print(1)",
+                ],
+                folders: ["Desktop", "Documents", "Pictures"]
+            )
         }
 
         public func homeDirectory() -> RemotePath { home }
