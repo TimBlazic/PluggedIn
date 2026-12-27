@@ -27,7 +27,7 @@ Turn on the `-demo` launch argument in the scheme to start with sample computers
 | `RDPEngine` | The RDP engine |
 | `ManageFeature` | Health, processes, files and power |
 
-Start with [the architecture](docs/architecture.md). [CONTRIBUTING.md](CONTRIBUTING.md) covers tests and pull requests.
+Start with [the architecture](docs/architecture.md). [The design](docs/design.md) describes how every screen looks. [CONTRIBUTING.md](CONTRIBUTING.md) covers tests and pull requests.
 
 ## License
 
