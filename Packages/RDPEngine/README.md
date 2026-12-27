@@ -16,7 +16,8 @@ It downloads pinned releases, checks their SHA-256, builds them for iPhone and t
 `Artifacts/FreeRDP.xcframework`. `Package.swift` picks it up from there; if Xcode doesn't notice, choose File >
 Packages > Reset Package Caches. `JOBS` limits the processor cores and `FREERDP_BUILD_DIR` moves the build folder.
 
-**A release of the app must be built after this script.** Otherwise it ships without RDP.
+**A release of the app must be built after this script.** Otherwise it ships without RDP. Run `RDPEngineTests` first:
+they fail if FreeRDP is built but Xcode left it out.
 
 Once the project has public releases, the framework should be attached to one and `Package.swift` should use
 `.binaryTarget(url:checksum:)`. Then every clone and CI get the same checked binary and the condition can go.

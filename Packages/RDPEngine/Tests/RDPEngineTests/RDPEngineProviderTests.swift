@@ -1,3 +1,4 @@
+import Foundation
 import PluggedInCore
 import RDPEngine
 import Testing
@@ -7,12 +8,14 @@ struct RDPEngineProviderTests {
         #expect(RDPEngineProvider().makeEngine(for: .vnc(port: .vnc)) == nil)
     }
 
-    @Test func offersRDPOnlyWithFreeRDP() {
+    /// Xcode can keep using a package description from before FreeRDP was built, and then leaves RDP out
+    /// without a word.
+    @Test func offersRDPOnceFreeRDPIsBuilt() {
+        let framework = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Artifacts/FreeRDP.xcframework")
+        let isBuilt = FileManager.default.fileExists(atPath: framework.path)
         let engine = RDPEngineProvider().makeEngine(for: .rdp(port: .rdp))
-        #if FREERDP
-            #expect(engine != nil)
-        #else
-            #expect(engine == nil)
-        #endif
+        #expect((engine != nil) == isBuilt, "In Xcode, choose File > Packages > Reset Package Caches")
     }
 }
