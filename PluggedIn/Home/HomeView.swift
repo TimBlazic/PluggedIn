@@ -9,6 +9,7 @@ enum Route: Hashable {
     case computer(Host.ID)
     case screen(Host.ID)
     case terminal(Host.ID)
+    case licenses
 }
 
 struct HomeView: View {
@@ -33,6 +34,13 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     header
                     content
+                    if !isSearching {
+                        Button("Licenses") { path = [.licenses] }
+                            .textRole(.status)
+                            .foregroundStyle(.quietText)
+                            .frame(minHeight: 44)
+                            .padding(.horizontal, 24)
+                    }
                 }
                 .padding(.bottom, 30)
             }
@@ -166,6 +174,8 @@ struct HomeView: View {
             if let host = app.hosts.first(where: { $0.id == id }) {
                 TerminalScreen(host: host, connector: app.dependencies.sessions)
             }
+        case .licenses:
+            LicensesView()
         }
     }
 

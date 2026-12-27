@@ -32,4 +32,4 @@ Start with [the architecture](docs/architecture.md). [The design](docs/design.md
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app shows the licenses of the libraries it uses under "Licenses" on Home.

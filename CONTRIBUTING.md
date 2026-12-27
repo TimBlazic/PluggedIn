@@ -20,7 +20,7 @@ swift test --package-path Packages/PluggedInCore
 
 ## Where code goes
 
-- Keep a change inside one package where you can. Packages depend on `PluggedInCore`, never on each other.
+- Keep a change inside one package where you can. Packages depend on `PluggedInCore` and `DesignSystem`, never on each other.
 - An interface in `PluggedInCore` affects every package. Change it in its own pull request, together with its fake.
 - New files need no change to the Xcode project.
 - Read the [security rules](docs/architecture.md#security-rules) before you touch connections, credentials or commands.

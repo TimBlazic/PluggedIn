@@ -150,9 +150,11 @@ Each is 880 × 712 pixels with a transparent background, and the same file works
 
 These follow the rest of the design and can still change:
 
+- The login for a computer's screen, and the list of licenses that opens from the end of Home.
+- The live screen's More menu, and more keys when the key row is slid sideways.
 - Home without computers, and search results.
 - A computer that can't be reached: the picture is dimmed, the actions stay, and the rows make way for the reason, "Try again" and, if the computer can be woken, "Wake".
 
-Not drawn or built yet: browsing inside a folder.
+Not drawn or built yet: browsing inside a folder. Drawn but not built yet: switching displays, which the screen engines can't do.
 
 A computer's kind is read from the computer while pairing, and the owner can change it.
