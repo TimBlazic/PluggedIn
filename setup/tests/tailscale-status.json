@@ -1,0 +1,5 @@
+{
+  "BackendState": "Running",
+  "Self": { "DNSName": "test.example.ts.net.", "TailscaleIPs": ["100.100.100.100"] },
+  "CurrentTailnet": { "MagicDNSEnabled": true }
+}
