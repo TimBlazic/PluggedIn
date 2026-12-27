@@ -33,8 +33,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-# Only administrators can change this part of the PATH, and this script runs what it finds there as one.
+# Only administrators can change these parts of the paths, and this script runs what it finds there as one.
 $env:PATH = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+$env:PSModulePath = "$PSHOME\Modules;" + [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
 
 $ChangesKey = 'HKLM:\SOFTWARE\PluggedInSetup'
 $SshFolder = Join-Path $env:ProgramData 'ssh'
@@ -135,22 +136,13 @@ function Enable-Ssh {
     if ($service.Status -ne 'Running') {
         Write-Host 'Turning on SSH for devices in your Tailscale network'
         Save-Change SshStartType ([string]$service.StartType)
-        if (-not (Get-NetFirewallRule -Name $SshRule -ErrorAction SilentlyContinue)) {
-            # Other networks use Tailscale's addresses too, so the rule also names its network adapter.
-            $adapter = @{}
-            if (Get-NetAdapter -Name Tailscale -ErrorAction SilentlyContinue) {
-                $adapter.InterfaceAlias = 'Tailscale'
-            } else {
-                Write-Warning 'Found no Tailscale network adapter, so SSH accepts its addresses from any network.'
-            }
-            New-NetFirewallRule -Name $SshRule -DisplayName 'Plugged In: SSH from Tailscale' -Direction Inbound `
-                -Protocol TCP -LocalPort (Get-SshPort) -RemoteAddress $TailscaleRanges -Action Allow @adapter |
-                Out-Null
-        }
+        Set-SshRule
         Disable-DefaultSshRule
         Set-Service sshd -StartupType Automatic
         Start-Service sshd
-    } elseif (-not (Get-Change SshStartType)) {
+    } elseif (Get-Change SshStartType) {
+        Set-SshRule
+    } else {
         Write-Host 'SSH was already on, so who can reach it stays as it is.'
     }
 
@@ -159,6 +151,25 @@ function Enable-Ssh {
         New-Item $AdminKeys -ItemType File | Out-Null
         icacls $AdminKeys /inheritance:r /grant '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Couldn't protect $AdminKeys." }
+    }
+}
+
+# Other networks use Tailscale's addresses too, so the rule also names its network adapter. Earlier versions of
+# this script left that out, so a rule that exists gets it as well.
+function Set-SshRule {
+    $adapter = @{}
+    if (Get-NetAdapter -Name Tailscale -ErrorAction SilentlyContinue) {
+        $adapter.InterfaceAlias = 'Tailscale'
+    } else {
+        Write-Warning 'Found no Tailscale network adapter, so SSH accepts its addresses from any network.'
+    }
+    $rule = Get-NetFirewallRule -Name $SshRule -ErrorAction SilentlyContinue
+    if (-not $rule) {
+        New-NetFirewallRule -Name $SshRule -DisplayName 'Plugged In: SSH from Tailscale' -Direction Inbound `
+            -Protocol TCP -LocalPort (Get-SshPort) -RemoteAddress $TailscaleRanges -Action Allow @adapter |
+            Out-Null
+    } elseif ($adapter.Count) {
+        $rule | Set-NetFirewallRule @adapter
     }
 }
 
