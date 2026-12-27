@@ -52,6 +52,41 @@ nonisolated final class ComputerListUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
     }
 
+    @MainActor
+    func testGoesBackThroughFolders() {
+        continueAfterFailure = false
+        let app = launch()
+        app.staticTexts["Mac mini"].firstMatch.tap()
+        let files = app.buttons["Files"]
+        XCTAssertTrue(files.waitForExistence(timeout: 5))
+        files.tap()
+
+        let folder = app.navigationBars["Documents"]
+        let row = app.buttons["Documents"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        folder.buttons["Back"].tap()
+        XCTAssertTrue(folder.waitForNonExistence(timeout: 5))
+
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        edge.press(
+            forDuration: 0.05,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        )
+        XCTAssertTrue(folder.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        row.tap()
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        app.buttons["More"].tap()
+        app.buttons["Close Files"].tap()
+        XCTAssertTrue(files.waitForExistence(timeout: 5))
+    }
+
     /// Returns once the opening animation is over, because a tap during it only skips it.
     @MainActor
     private func launch() -> XCUIApplication {

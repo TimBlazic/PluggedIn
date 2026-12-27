@@ -6,11 +6,13 @@ import SwiftUI
 /// The logo, with the way back in if the owner couldn't be confirmed.
 struct LockView: View {
     let lock: AppLock
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         LogoPage(socket: SocketShape(turn: lock.state == .unlocked ? 1 : 0)) {
             if let failure = lock.failure { LockMessage(failure: failure, lock: lock) }
         }
+        .animation(reducesMotion ? nil : .timingCurve(0.3, 1.4, 0.4, 1, duration: 0.35), value: lock.state)
     }
 }
 
