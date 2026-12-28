@@ -57,11 +57,6 @@ public struct SSHConnector: HostConnecting, HostPairing {
         expecting fingerprints: Set<HostKeyFingerprint>,
         password: Secret
     ) async throws {
-        let checkHostKey: HostKeyCheck = { key in
-            guard fingerprints.contains(key.fingerprint) else {
-                throw HostTrustError.unknownHost(presented: key.fingerprint)
-            }
-        }
         let publicKey = try await credentials.signingKey().publicKey
         let installer = KeyInstaller(publicKey: publicKey, deviceName: deviceName)
 
@@ -70,7 +65,7 @@ public struct SSHConnector: HostConnecting, HostPairing {
                 to: host,
                 login: .password(password),
                 timing: timing,
-                checkHostKey: checkHostKey
+                checkHostKey: Self.check(for: fingerprints)
             ),
             platform: host.platform
         )
@@ -81,9 +76,20 @@ public struct SSHConnector: HostConnecting, HostPairing {
             throw error
         }
         await passwordSession.close()
+        try await pair(host, expecting: fingerprints)
+    }
 
-        try await logInWithKey(to: host, checkHostKey: checkHostKey).close()
+    public func pair(_ host: Host, expecting fingerprints: Set<HostKeyFingerprint>) async throws {
+        try await logInWithKey(to: host, checkHostKey: Self.check(for: fingerprints)).close()
         try await trust.pin(fingerprints, for: host.id)
+    }
+
+    private static func check(for fingerprints: Set<HostKeyFingerprint>) -> HostKeyCheck {
+        { key in
+            guard fingerprints.contains(key.fingerprint) else {
+                throw HostTrustError.unknownHost(presented: key.fingerprint)
+            }
+        }
     }
 
     private func logInWithKey(

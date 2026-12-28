@@ -11,6 +11,16 @@ public enum MachineKind: String, Codable, CaseIterable, Sendable {
     case raspberryPi = "raspberry-pi"
     case nas
     case server
+
+    /// Recognizes a Mac by its model name, such as "MacBook Pro", anywhere in the text.
+    public init?(macModel text: String) {
+        let kinds: [(String, MachineKind)] = [
+            ("MacBook", .macBook), ("iMac", .iMac), ("Mac mini", .macMini), ("Mac Studio", .macStudio),
+            ("Mac Pro", .macPro),
+        ]
+        guard let kind = kinds.first(where: { text.contains($0.0) }) else { return nil }
+        self = kind.1
+    }
 }
 
 extension HostPlatform {

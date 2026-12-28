@@ -2,7 +2,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     public var verticalBarEdge: HorizontalEdge? {
-        #if compiler(>=6.4)
+        #if compiler(>=6.4) && os(iOS)
             if #available(iOS 27.1, *) { return toolbarVerticalEdge }
         #endif
         return nil
@@ -17,7 +17,7 @@ extension View {
         isPresented: Bool,
         @ViewBuilder item: () -> Item
     ) -> some View {
-        #if compiler(>=6.4)
+        #if compiler(>=6.4) && os(iOS)
             if #available(iOS 27.1, *) {
                 toolbar {
                     if isPresented {
@@ -45,7 +45,7 @@ private struct MoreActions<Actions: View>: ViewModifier {
     let actions: Actions
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.4)
+        #if compiler(>=6.4) && os(iOS)
             if #available(iOS 27.1, *) {
                 content.toolbar {
                     if edge != nil {
@@ -94,7 +94,7 @@ public struct SheetAction: View {
 extension GeometryProxy {
     /// Local coordinates, so the two sides can differ in width when a toolbar takes one edge.
     public var activeFold: CGRect? {
-        #if compiler(>=6.4)
+        #if compiler(>=6.4) && os(iOS)
             if #available(iOS 27.1, *) {
                 return reservedRegions(kind: .division).first?.frame
             }

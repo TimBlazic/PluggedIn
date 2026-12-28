@@ -6,6 +6,8 @@ The scripts install no Plugged In software, and nothing they do sends data to us
 
 ## Mac and Linux
 
+On a Mac you can use [the Mac app](../README.md#without-a-code-from-mac-to-iphone) instead of this script. You can also use both.
+
 Run it from the account you want to connect to, without `sudo`:
 
 ```bash
@@ -54,7 +56,7 @@ bash setup/setup.sh --undo
 powershell -ExecutionPolicy Bypass -File setup\setup.ps1 -Undo
 ```
 
-This reverses only what the script changed, and removes the keys of paired phones from the account. You turn off screen sharing yourself where you turned it on yourself. Changes are noted in `/var/db/pluggedin-setup` on a Mac, `/var/lib/pluggedin-setup` on Linux, and the registry key `HKLM\SOFTWARE\PluggedInSetup` on Windows.
+This reverses only what the script changed, and removes the keys of paired phones from the account, including those the Mac app added. You turn off screen sharing yourself where you turned it on yourself. Changes are noted in `/var/db/pluggedin-setup` on a Mac, `/var/lib/pluggedin-setup` on Linux, and the registry key `HKLM\SOFTWARE\PluggedInSetup` on Windows.
 
 If you lose a phone, also remove it from Tailscale.
 

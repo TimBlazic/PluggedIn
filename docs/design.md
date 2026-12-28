@@ -124,6 +124,10 @@ The computer shows the code and the iPhone scans it. The first screen has to mak
 3. **"Enter the password for Studio PC":** one field, 58 high, corner radius 20. Say that the password is used once and then forgotten.
 4. **Done:** the picture at 330 wide, the name at 40 and "Ready to use".
 
+**A Mac found in iCloud** is a card like those on Home, with "Found in iCloud" as its status and an "Add" button like "Wake". On Home it comes after the list, 26 below, and holding it offers "Hide". When adding a computer it comes first, the title is "Add a computer", and the numbered steps follow under "Another computer".
+
+**"Allow this iPhone on MacBook Air":** the check code in 34 medium mono on Fill, corner radius 28, and "Waiting for the Mac". "Done" follows by itself.
+
 Typing an address asks for the address and user name, then shows the fingerprint in 27 pt mono, three groups per line, with "Same on both" and "It's different".
 
 ## Pictures of computers
@@ -197,6 +201,15 @@ The launch screen iOS shows first is a plain Page color, so the splash begins wi
 - **Reduce Motion:** the logo is shown with its slots turned, then fades into Home in 0.3 s.
 - **VoiceOver:** the logo is read as "Plugged In", and focus moves to Home when the animation ends.
 - **Start:** the animation waits until the app has finished loading, for at most half a second, so its beginning is never skipped.
+
+## Mac app
+
+One window, 440 wide with margins of 28, and the logo in the menu bar. It uses the same colors, type and buttons as the iPhone app.
+
+- The logo at 44, then a title in 34 semibold and one or two sentences in Secondary.
+- **Ready:** "Mac mini is ready", then Tailscale, Remote Login and Screen Sharing, each with a status dot. Whatever is off has a button that opens the right settings.
+- **An iPhone asks:** the window opens by itself with nothing but the question, the check code and "Allow" and "Don't allow".
+- Allowed iPhones are listed with their code and "Remove", because iOS calls every one of them "iPhone".
 
 ## Symbols
 

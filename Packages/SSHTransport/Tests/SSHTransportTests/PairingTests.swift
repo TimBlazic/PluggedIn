@@ -9,6 +9,8 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct PairingTests {
+    private let credentials = InMemoryCredentialStore()
+
     @Test func installsTheKeyAndPinsTheComputer() async throws {
         let (server, trust, connector) = try await unpaired()
         defer { server.stop() }
@@ -79,10 +81,37 @@ struct PairingTests {
         #expect(await !trust.isPaired(host.id))
     }
 
+    @Test func pinsAComputerThatAlreadyAcceptsTheKey() async throws {
+        let (server, trust, connector) = try await unpaired()
+        defer { server.stop() }
+        let host = try server.host()
+        await #expect(throws: HostConnectionError.authenticationFailed) {
+            try await connector.pair(host, expecting: [server.fingerprint])
+        }
+        #expect(await !trust.isPaired(host.id))
+
+        let line = await credentials.signingKey().publicKey.authorizedKey
+        server.update { $0.authorizedKeys = [line] }
+        try await connector.pair(host, expecting: [server.fingerprint])
+        #expect(await trust.isPaired(host.id))
+    }
+
+    @Test func neverOffersTheKeyToAnotherComputer() async throws {
+        let (server, trust, connector) = try await unpaired()
+        defer { server.stop() }
+        let host = try server.host()
+        await #expect(throws: HostTrustError.unknownHost(presented: try server.fingerprint)) {
+            try await connector.pair(host, expecting: [])
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(server.logins.isEmpty)
+        #expect(await !trust.isPaired(host.id))
+    }
+
     private func unpaired() async throws -> (TestSSHServer, InMemoryTrustStore, SSHConnector) {
         let server = try await TestSSHServer(.init(password: "right"))
         let trust = InMemoryTrustStore()
-        return (server, trust, SSHConnector(trust: trust, credentials: InMemoryCredentialStore()))
+        return (server, trust, SSHConnector(trust: trust, credentials: credentials))
     }
 }
 

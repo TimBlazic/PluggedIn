@@ -1,6 +1,6 @@
 # Architecture
 
-The app is one Xcode project and a local Swift package per module. A package may depend on `PluggedInCore` and, if it has screens, on `DesignSystem`, but on no other package of ours. The app target is the only place that knows them all.
+The app is one Xcode project with an iPhone app and a small Mac app, and a local Swift package per module. A package may depend on `PluggedInCore` and, if it has screens, on `DesignSystem`, but on no other package of ours. Only the app targets know several of them.
 
 ```
                  PluggedIn (app)
@@ -9,6 +9,10 @@ The app is one Xcode project and a local Swift package per module. A package may
   SecureStore      SSHTransport   RDPEngine
                        |
                  PluggedInCore
+                       |
+     CompanionFeature     SecureStore
+                       |
+              PluggedInMac (Mac app)
 ```
 
 `AppDependencies` picks the implementation behind each interface. To replace a part, conform to its protocol in `PluggedInCore` and change that one file.
@@ -20,9 +24,10 @@ The app is one Xcode project and a local Swift package per module. A package may
 | `HostRepository` | `PluggedInCore` | App |
 | `HostTrustStore` | `SecureStore` | `SSHTransport`, app |
 | `CredentialStore` | `SecureStore` | `SSHTransport`, `ScreenFeature`, app |
-| `OwnerAuthenticating` | `SecureStore` | App |
+| `OwnerAuthenticating` | `SecureStore` | App, `CompanionFeature` |
 | `HostConnecting`, `HostSession` | `SSHTransport` | Every feature |
 | `HostPairing` | `SSHTransport` | App |
+| `PairingExchange` | `SecureStore` | App, `CompanionFeature` |
 | `HostReachabilityChecking` | `ManageFeature` | App |
 | `ScreenEngine`, `ScreenEngineProviding` | `ScreenFeature` (VNC), `RDPEngine` (RDP) | `ScreenFeature` |
 
@@ -35,7 +40,10 @@ Each interface has a fake in `PluggedInCore/Fakes`. Fakes are compiled only in d
 These hold for every change:
 
 - **Check the computer before showing it anything.** `HostTrustStore.verify` throws for an unknown or changed key. A connection must call it before it offers a key or password, and there is no option to continue anyway.
-- **Pin only during pairing**, after a pairing code or the owner confirmed the fingerprint and a login with the new key worked.
+- **Pin only during pairing**, after a pairing code, a Mac's entry in iCloud Keychain or the owner confirmed the fingerprint and a login with the new key worked.
+- **Never change a pin because of iCloud.** An entry there can move a computer to a new address, but a changed identity stops the connection until the owner pairs again.
+- **Let no iPhone in silently.** The Mac app adds a key only after the owner confirms with Touch ID or the password, once for every key.
+- **Remove only your own keys.** The Mac app deletes exactly the lines it added to `authorized_keys`, never everything labeled `pluggedin-`.
 - **Keep the device key in the Secure Enclave.** `DeviceSigningKey` has no other kind in release builds.
 - **Wrap passwords in `Secret`.** It hides its content from logs and can't be encoded to a file.
 - **Never build a command from text.** Use `RemoteCommand.program` with separate arguments. In a script, insert values through `ShellQuoting`. Send passwords through standard input.

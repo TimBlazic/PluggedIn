@@ -8,6 +8,7 @@ enum PairingProblem: Equatable {
     case loginRefused
     case differentIdentity
     case keyNotSaved
+    case declined
     case notUnlocked
     case noPasscode
     case unknown
@@ -20,6 +21,7 @@ enum PairingProblem: Equatable {
         case HostConnectionError.authenticationFailed: self = .loginRefused
         case is HostTrustError: self = .differentIdentity
         case is RemoteFileError: self = .keyNotSaved
+        case is PairingDeclinedError: self = .declined
         case OwnerAuthenticationError.unavailable: self = .noPasscode
         case is OwnerAuthenticationError: self = .notUnlocked
         default: self = .unknown
@@ -34,6 +36,7 @@ enum PairingProblem: Equatable {
         case .loginRefused: "The login didn't work"
         case .differentIdentity: "This may be a different computer"
         case .keyNotSaved: "The computer didn't save the key"
+        case .declined: "The Mac didn't allow it"
         case .notUnlocked: "Couldn't confirm it's you"
         case .noPasscode: "This iPhone has no passcode"
         case .unknown: "Pairing didn't work"
@@ -51,6 +54,7 @@ enum PairingProblem: Equatable {
         case .differentIdentity:
             "Its identity doesn't match, so nothing was sent to it. Run the setup script on the computer again and scan the new code."
         case .keyNotSaved: "Check that the account can change files in its own folder, then try again."
+        case .declined: "Someone chose \"Don't allow\" on the Mac. Add it again to ask once more."
         case .notUnlocked: "Pairing needs Face ID or your passcode."
         case .noPasscode: "Set a passcode in Settings to protect your computers."
         case .unknown: "Something went wrong. Try again."

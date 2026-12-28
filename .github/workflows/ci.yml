@@ -23,9 +23,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Check formatting
-        run: swift format lint --strict -r Packages PluggedIn PluggedInTests PluggedInUITests
+        run: swift format lint --strict -r Packages PluggedIn PluggedInMac PluggedInTests PluggedInUITests
       - name: Test the core package on macOS
         run: swift test --package-path Packages/PluggedInCore
+      - name: Test the Mac app's package
+        run: swift test --package-path Packages/CompanionFeature
+      - name: Build the Mac app
+        run: >
+          xcodebuild build
+          -scheme PluggedInMac
+          -destination 'platform=macOS'
+          -onlyUsePackageVersionsFromResolvedFile
+          CODE_SIGNING_ALLOWED=NO
+          -quiet
       - name: Test the app and packages on iOS
         run: >
           xcodebuild test

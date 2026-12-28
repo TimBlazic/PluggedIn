@@ -22,7 +22,7 @@ See and control the screen, use the terminal, move files and manage Macs, Window
 
 </div>
 
-Everything travels through one SSH connection inside your own [Tailscale](https://tailscale.com) network. There is no Plugged In server or account, and no app of ours to install on your computers.
+Everything travels through one SSH connection inside your own [Tailscale](https://tailscale.com) network. There is no Plugged In server or account, and nothing of ours has to be installed on your computers.
 
 > [!NOTE]
 > **Early development.** Expect rough edges.
@@ -228,6 +228,17 @@ That's it. Tap **Screen** and enter the login for the screen once. You can save 
 > [!TIP]
 > No camera at hand? Choose **Type an address instead**, enter the computer's Tailscale name and your user name there, and compare the fingerprint the app shows with the one on the computer.
 
+### Without a code, from Mac to iPhone
+
+A small Mac app can replace steps 3 and 4 on a Mac. Your Macs then show up in Plugged In by themselves, through your own iCloud Keychain. It isn't ready to download yet, so build it with the same team and bundle identifier as the iPhone app.
+
+1. Check that both devices use the same Apple Account and that **Passwords & Keychain** is on in their iCloud settings.
+2. Run the `PluggedInMac` scheme on the Mac. It shows what is still off, such as Remote Login, and opens the right settings.
+3. On the iPhone, tap **Add** next to the Mac.
+4. On the Mac, check that both show the same code, click **Allow** and confirm with Touch ID or your password.
+
+Every iPhone has to be allowed once on every Mac. The screen still asks for its own login. [How it works](docs/icloud-pairing.md) is documented.
+
 ### Optional: wake a sleeping computer
 
 A computer can't be reached through Tailscale while it sleeps, so another paired computer in the same network has to send the wake signal.
@@ -247,6 +258,7 @@ A computer can't be reached through Tailscale while it sleeps, so another paired
 | The Mac refuses the right screen password | Turn off **Remote Management** and turn on **Screen Sharing** in System Settings > General > Sharing. |
 | The live screen is slow | Put the computer on a cable or on 5 GHz Wi-Fi. |
 | "The computer's identity changed" | If you reinstalled the computer, run the setup script again and choose **More > Pair again**. If you didn't, don't connect. |
+| A Mac doesn't show up by itself | Both devices use the same Apple Account with **Passwords & Keychain** on, and the Mac app says the Mac is ready. iCloud can need a few minutes. A QR code always works too. |
 | The QR code doesn't fit | Make the terminal window taller, then run the script again. |
 
 ## Security
@@ -260,7 +272,7 @@ Read [what the app doesn't protect against](SECURITY.md#what-the-app-does-not-pr
 
 ## Development
 
-To try the app without any computers, run it in a simulator and turn on the `-demo` launch argument in the scheme. It starts with sample computers that need no network.
+To try the app without any computers, run it in a simulator and turn on the `-demo` launch argument in the scheme. It starts with sample computers that need no network. The Mac app has the same argument, followed by `ready`, `request` or `unprepared`.
 
 | Package | Job |
 | --- | --- |
@@ -272,6 +284,7 @@ To try the app without any computers, run it in a simulator and turn on the `-de
 | `ScreenFeature` | Seeing and controlling the screen, and the VNC engine |
 | `RDPEngine` | The RDP engine |
 | `ManageFeature` | Health, processes, files and power |
+| `CompanionFeature` | The Mac app, which lets iPhones in without a QR code |
 
 Start with [the architecture](docs/architecture.md). [The design](docs/design.md) describes how every screen looks. [CONTRIBUTING.md](CONTRIBUTING.md) covers tests and pull requests.
 

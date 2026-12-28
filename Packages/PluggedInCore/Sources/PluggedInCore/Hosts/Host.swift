@@ -21,6 +21,8 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
     public var screen: ScreenMethod?
     /// `nil` when the computer can't be woken over the network.
     public var wake: WakeSettings?
+    /// What a computer that was added through iCloud last said about itself. `nil` for every other one.
+    public var shared: SharedDetails?
 
     public init(
         id: ID = ID(),
@@ -32,7 +34,8 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         machine: MachineKind? = nil,
         chosenMachine: MachineKind? = nil,
         screen: ScreenMethod? = nil,
-        wake: WakeSettings? = nil
+        wake: WakeSettings? = nil,
+        shared: SharedDetails? = nil
     ) {
         self.id = id
         self.name = name
@@ -44,6 +47,7 @@ public struct Host: Identifiable, Hashable, Codable, Sendable {
         self.chosenMachine = chosenMachine
         self.screen = screen
         self.wake = wake
+        self.shared = shared
     }
 }
 

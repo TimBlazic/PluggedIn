@@ -6,22 +6,7 @@ extension MacAdapter {
         RemoteCommand(script: UnixScripts.prelude + "system_profiler SPHardwareDataType | grep 'Model Name:'")
     }
 
-    func machineKind(from result: CommandResult) -> MachineKind? {
-        let text = result.outputText
-        return if text.contains("MacBook") {
-            .macBook
-        } else if text.contains("iMac") {
-            .iMac
-        } else if text.contains("Mac mini") {
-            .macMini
-        } else if text.contains("Mac Studio") {
-            .macStudio
-        } else if text.contains("Mac Pro") {
-            .macPro
-        } else {
-            nil
-        }
-    }
+    func machineKind(from result: CommandResult) -> MachineKind? { MachineKind(macModel: result.outputText) }
 }
 
 extension WindowsAdapter {

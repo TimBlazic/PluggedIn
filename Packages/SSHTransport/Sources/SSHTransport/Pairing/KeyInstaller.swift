@@ -2,16 +2,13 @@ import PluggedInCore
 
 /// Adds this device's public key to the keys a computer accepts. Running it again changes nothing.
 struct KeyInstaller {
-    /// The setup scripts' undo removes the lines whose label starts with this, so don't change it here alone.
-    private static let labelPrefix = "pluggedin-"
-
     private let line: String
     /// The type and the key without the label, which decide whether the key is already there.
     private let key: String
 
     init(publicKey: DevicePublicKey, deviceName: String) {
-        line = publicKey.authorizedKeysLine(label: Self.labelPrefix + deviceName.prefix(64))
-        key = line.split(separator: " ").prefix(2).joined(separator: " ")
+        line = publicKey.authorizedKeysLine(deviceName: deviceName)
+        key = publicKey.authorizedKey
     }
 
     func install(over session: SSHHostSession) async throws {

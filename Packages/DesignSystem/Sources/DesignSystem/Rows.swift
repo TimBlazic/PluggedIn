@@ -68,7 +68,9 @@ private struct ListSearch: ViewModifier {
         if edge != nil && isAvailable {
             content
                 .searchable(text: $text, placement: .toolbar, prompt: Text(prompt))
-                .searchToolbarBehavior(.minimize)
+                #if os(iOS)
+                    .searchToolbarBehavior(.minimize)
+                #endif
         } else {
             content.safeAreaInset(edge: .bottom) {
                 if isAvailable { SearchBar(prompt, text: $text) }
@@ -93,7 +95,9 @@ public struct SearchBar: View {
                 Button("Clear", systemImage: "xmark") { text = "" }.buttonStyle(.round(44))
             }
         }
-        .textInputAutocapitalization(.never)
+        #if os(iOS)
+            .textInputAutocapitalization(.never)
+        #endif
         .autocorrectionDisabled()
         .submitLabel(.search)
     }

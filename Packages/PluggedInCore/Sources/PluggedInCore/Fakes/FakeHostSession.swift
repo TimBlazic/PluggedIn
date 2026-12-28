@@ -44,6 +44,10 @@
             expecting fingerprints: Set<HostKeyFingerprint>,
             password: Secret
         ) async throws {
+            try await pair(host, expecting: fingerprints)
+        }
+
+        public func pair(_ host: Host, expecting fingerprints: Set<HostKeyFingerprint>) async throws {
             let presented = try await hostKey(of: host).fingerprint
             guard fingerprints.contains(presented) else {
                 throw HostTrustError.unknownHost(presented: presented)

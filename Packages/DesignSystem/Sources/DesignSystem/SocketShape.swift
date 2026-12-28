@@ -1,20 +1,26 @@
 import SwiftUI
 
 /// The logo as a shape, so it stays sharp at any size: a round socket with two slots.
-nonisolated struct SocketShape: Shape {
+public struct SocketShape: Shape {
     /// The size of the disc, from 0 to 1.
-    var scale = 1.0
+    public var scale: Double
     /// How far the slots have turned, from upright at 0 to 1.
-    var turn = 1.0
+    public var turn: Double
     /// Enlarges everything around the middle of the upper left slot.
-    var zoom = 1.0
+    public var zoom: Double
+
+    public init(scale: Double = 1, turn: Double = 1, zoom: Double = 1) {
+        self.scale = scale
+        self.turn = turn
+        self.zoom = zoom
+    }
 
     /// Distances are parts of the disc's diameter.
     private static let slotDistance = 76.0 / 600
     private static let slotWidth = 76.0 / 600
     private static let slotHeight = 240.0 / 600
 
-    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+    public var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
         get { AnimatablePair(scale, AnimatablePair(turn, zoom)) }
         set {
             scale = newValue.first
@@ -23,7 +29,7 @@ nonisolated struct SocketShape: Shape {
         }
     }
 
-    func path(in rect: CGRect) -> Path {
+    public func path(in rect: CGRect) -> Path {
         let diameter = min(rect.width, rect.height)
         var path = Path(ellipseIn: CGRect(x: -0.5, y: -0.5, width: 1, height: 1))
         for side in [-1.0, 1] {
@@ -49,7 +55,7 @@ nonisolated struct SocketShape: Shape {
     }
 
     /// How much to enlarge the socket until the slot covers the whole screen.
-    static func zoom(toFill screen: CGSize, diameter: CGFloat) -> Double {
+    public static func zoom(toFill screen: CGSize, diameter: CGFloat) -> Double {
         max(76, 0.8 * (screen.width + screen.height) / (slotWidth / 2 * diameter))
     }
 }
