@@ -11,7 +11,8 @@ struct RemoteScreenPage: View {
             host: host,
             connector: model.dependencies.sessions,
             credentials: model.dependencies.credentials,
-            engines: model.dependencies.screenEngines
+            engines: model.dependencies.screenEngines,
+            unlockOwner: model.dependencies.unlockOwner
         )
     }
 }

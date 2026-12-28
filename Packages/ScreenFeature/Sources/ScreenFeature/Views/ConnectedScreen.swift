@@ -43,6 +43,7 @@ struct ConnectedScreen: View {
             }
             .sheet(isPresented: $isHelpShown) { GestureHelp(desktop: controls.desktop) }
             .onDisappear { turn(to: .portrait) }
+            .task { await model.unlocker.watch() }
     }
 
     private var bottomControls: some View {
@@ -53,10 +54,14 @@ struct ConnectedScreen: View {
                     keyboardButton.buttonStyle(.round(52))
                 }
             } else {
-                DesktopRow(controls: controls)
+                if model.unlocker.isLocked {
+                    unlockButton.buttonStyle(.wide(.main))
+                } else {
+                    DesktopRow(controls: controls)
+                }
                 HStack(spacing: 10) {
                     Button("Keyboard", systemImage: "keyboard") { isKeyboardShown = true }
-                        .buttonStyle(.wide(.main))
+                        .buttonStyle(.wide(model.unlocker.isLocked ? .second : .main))
                     pasteButton.buttonStyle(.round(58))
                 }
             }
@@ -71,8 +76,12 @@ struct ConnectedScreen: View {
             Button("Leave", systemImage: "xmark") { dismiss() }
             keyboardButton
             pasteButton
-            Button(controls.desktop.overview.name, systemImage: "rectangle.3.group") {
-                controls.perform(controls.desktop.overview)
+            if model.unlocker.isLocked {
+                unlockButton
+            } else {
+                Button(controls.desktop.overview.name, systemImage: "rectangle.3.group") {
+                    controls.perform(controls.desktop.overview)
+                }
             }
             Button("Turn upright", systemImage: "rotate.left") { turn(to: .portrait) }
             Menu("More", systemImage: "ellipsis") { menu }
@@ -82,6 +91,13 @@ struct ConnectedScreen: View {
         .background(.quietFill, in: .rect(cornerRadius: 30))
         .padding(8)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var unlockButton: some View {
+        Button(model.unlocker.isWorking ? "Unlocking" : "Unlock", systemImage: "lock.open") {
+            Task { await model.unlock() }
+        }
+        .disabled(model.unlocker.isWorking)
     }
 
     private var keyboardButton: some View {

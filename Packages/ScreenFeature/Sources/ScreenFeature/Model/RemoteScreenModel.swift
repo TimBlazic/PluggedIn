@@ -12,13 +12,22 @@ final class RemoteScreenModel {
         case failed(ScreenFailure)
     }
 
-    enum Notice: String, Identifiable {
-        case passwordNotRead = "The saved password couldn't be read. Enter it again."
-        case passwordNotSaved = "You're connected, but the password couldn't be saved."
-        case phoneClipboardEmpty = "There's no text on this phone's clipboard."
-        case clipboardTooLong = "The text on the clipboard is too long to send."
+    enum Notice: Equatable {
+        case passwordNotRead
+        case passwordNotSaved
+        case phoneClipboardEmpty
+        case clipboardTooLong
+        case notUnlocked(ScreenUnlocker.Problem)
 
-        var id: Self { self }
+        var text: String {
+            switch self {
+            case .passwordNotRead: "The saved password couldn't be read. Enter it again."
+            case .passwordNotSaved: "You're connected, but the password couldn't be saved."
+            case .phoneClipboardEmpty: "There's no text on this phone's clipboard."
+            case .clipboardTooLong: "The text on the clipboard is too long to send."
+            case .notUnlocked(let problem): problem.rawValue
+            }
+        }
     }
 
     /// How soon after returning to the app a lost connection counts as lost in the background.
@@ -26,6 +35,7 @@ final class RemoteScreenModel {
     static let maximumClipboardLength = 1024 * 1024
 
     let host: Host
+    let unlocker: ScreenUnlocker
     private(set) var phase = Phase.connecting
     /// The computer's latest clipboard. It stays here until the owner asks for it.
     private(set) var computerClipboard: String?
@@ -47,9 +57,11 @@ final class RemoteScreenModel {
         connector: any HostConnecting,
         credentials: any CredentialStore,
         engines: [any ScreenEngineProviding],
+        unlocker: ScreenUnlocker,
         pasteboard: any TextPasteboard = SystemPasteboard()
     ) {
         self.host = host
+        self.unlocker = unlocker
         self.connector = connector
         self.credentials = credentials
         self.engines = engines
@@ -198,6 +210,21 @@ final class RemoteScreenModel {
             return connect()
         }
         phase = outcome
+    }
+
+    // MARK: Unlocking
+
+    func unlock() async {
+        guard case .connected(let controls) = phase, let input else { return }
+        // A key that is still held would change what the password becomes.
+        controls.keyboard.releaseAll()
+        controls.pointer.release()
+        let problem = await unlocker.unlock { [weak input] keys in
+            guard let input else { return false }
+            keys.forEach(input.add)
+            return true
+        }
+        if let problem { notice = .notUnlocked(problem) }
     }
 
     // MARK: Clipboard
