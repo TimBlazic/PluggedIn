@@ -22,6 +22,8 @@
             return host
         }()
 
+        fileprivate static let macBookAir = sample("MacBook Air", 60, .macOS, .macBook, .vnc(port: .vnc))
+
         private static func sample(
             _ name: String,
             _ number: Int,
@@ -41,5 +43,16 @@
                 screen: screen
             )
         }
+    }
+
+    extension SharedComputer {
+        /// A Mac that isn't in the list yet.
+        public static let sample = SharedComputer(
+            code: PairingCode(
+                host: .macBookAir,
+                fingerprints: [FakeHostConnector.key(of: .macBookAir).fingerprint]
+            ),
+            machine: .macBook
+        )
     }
 #endif

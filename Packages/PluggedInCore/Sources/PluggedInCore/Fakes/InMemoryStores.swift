@@ -79,4 +79,63 @@
 
         public func lock() {}
     }
+
+    /// Stands in for iCloud Keychain. Two models that share one behave like two devices.
+    public actor InMemoryPairingExchange: PairingExchange {
+        private var stored: [SharedComputer.ID: SharedComputer]
+        private var waiting: [DevicePublicKey: PairingRequest] = [:]
+        private var error: (any Error)?
+
+        public init(_ computers: [SharedComputer] = []) {
+            stored = Dictionary(uniqueKeysWithValues: computers.map { ($0.id, $0) })
+        }
+
+        /// Makes every call fail, as the Keychain does while the device is locked.
+        public func fail(with error: (any Error)?) { self.error = error }
+
+        public func computers() throws -> [SharedComputer] {
+            try check()
+            return stored.values.sorted { $0.code.host.name < $1.code.host.name }
+        }
+
+        public func share(_ computer: SharedComputer) throws {
+            try check()
+            stored[computer.id] = computer
+        }
+
+        public func stopSharing(_ id: SharedComputer.ID) throws {
+            try check()
+            stored[id] = nil
+        }
+
+        public func requests() throws -> [PairingRequest] {
+            try check()
+            return waiting.values.sorted { $0.id.uuidString < $1.id.uuidString }
+        }
+
+        public func send(_ request: PairingRequest) throws {
+            try check()
+            waiting[request.key] = request
+        }
+
+        public func withdrawRequest(of key: DevicePublicKey) throws {
+            try check()
+            waiting[key] = nil
+        }
+
+        /// Plays the Macs' part until the task is cancelled.
+        public func allowEveryRequest() async {
+            var seen: Set<PairingRequest.ID> = []
+            repeat {
+                // Answered only in the next round, so there is time to see the code.
+                for request in waiting.values where !seen.insert(request.id).inserted {
+                    stored[request.computer]?.answers[request.id] = .allowed
+                }
+            } while (try? await Task.sleep(for: .seconds(3))) != nil
+        }
+
+        private func check() throws {
+            if let error { throw error }
+        }
+    }
 #endif
