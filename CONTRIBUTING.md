@@ -5,7 +5,7 @@
 Format the code and run the tests:
 
 ```bash
-swift format -i -r Packages PluggedIn PluggedInTests PluggedInUITests
+swift format -i -r Packages PluggedIn PluggedInMac PluggedInTests PluggedInUITests
 ```
 
 ```bash
@@ -16,6 +16,12 @@ xcodebuild test -scheme PluggedIn -destination 'platform=iOS Simulator,name=iPho
 
 ```bash
 swift test --package-path Packages/PluggedInCore
+```
+
+The Mac app has tests of its own, which run only on a Mac:
+
+```bash
+swift test --package-path Packages/CompanionFeature
 ```
 
 ## Where code goes
