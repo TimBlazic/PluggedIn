@@ -20,7 +20,7 @@ The app is one Xcode project and a local Swift package per module. A package may
 | `HostRepository` | `PluggedInCore` | App |
 | `HostTrustStore` | `SecureStore` | `SSHTransport`, app |
 | `CredentialStore` | `SecureStore` | `SSHTransport`, `ScreenFeature`, app |
-| `OwnerAuthenticating` | `SecureStore` | App |
+| `OwnerAuthenticating` | `SecureStore` | `ScreenFeature`, app |
 | `HostConnecting`, `HostSession` | `SSHTransport` | Every feature |
 | `HostPairing` | `SSHTransport` | App |
 | `HostReachabilityChecking` | `ManageFeature` | App |
@@ -40,6 +40,7 @@ These hold for every change:
 - **Wrap passwords in `Secret`.** It hides its content from logs and can't be encoded to a file.
 - **Never build a command from text.** Use `RemoteCommand.program` with separate arguments. In a script, insert values through `ShellQuoting`. Send passwords through standard input.
 - **Treat names and paths from a computer as hostile.** `RemotePath.appending` rejects a name that would lead outside its folder.
+- **Type a saved password only on a lock screen.** `ScreenUnlocker` asks for the owner every time, then checks the computer's lock and its account over SSH right before it types. If it can't tell, it types nothing.
 - **Fail closed.** A part that isn't finished throws `NotAvailableError` or refuses. It never pretends to succeed.
 
 ## Commands on Windows

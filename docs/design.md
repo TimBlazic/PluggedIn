@@ -97,6 +97,7 @@ Power opens a sheet with Lock, Sleep, Restart and Shut down, 60 high each. Every
 - Two fingers scroll. The page follows them and glides on after a flick.
 - Three fingers swipe between desktops (left and right), show every window (up) and the app's windows or the desktop (down). A light tap confirms it.
 - Desktop row in Fill, 52 high, 100 from the bottom, for the same with one tap: search, previous desktop, Mission Control, next desktop, switch apps. Windows and Linux get their own names.
+- While a Mac is locked, "Unlock" takes the place of the desktop row as the main button, and Keyboard becomes a second button. Sideways, an open lock replaces Mission Control.
 - While the keyboard is open, the key row takes its place: esc, ctrl, opt, shift, cmd, tab and the arrows.
 - At the bottom: Keyboard as the main button, then paste and switch display, 58 each, 10 apart.
 
