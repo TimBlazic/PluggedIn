@@ -18,21 +18,24 @@ extension ShapeStyle where Self == Color {
 
 extension Color {
     static func adaptive(light: UInt32, dark: UInt32) -> Color {
-        Color(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
+        #if os(macOS)
+            Color(
+                nsColor: NSColor(name: nil) {
+                    let isDark = $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    return NSColor(Color(hex: isDark ? dark : light))
+                }
+            )
+        #else
+            Color(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+        #endif
     }
 
     init(hex: UInt32) {
-        self.init(uiColor: UIColor(hex: hex))
-    }
-}
-
-extension UIColor {
-    fileprivate convenience init(hex: UInt32) {
         self.init(
-            red: CGFloat(hex >> 16 & 0xFF) / 255,
-            green: CGFloat(hex >> 8 & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255,
-            alpha: 1
+            .sRGB,
+            red: Double(hex >> 16 & 0xFF) / 255,
+            green: Double(hex >> 8 & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
         )
     }
 }

@@ -67,7 +67,9 @@ public struct SearchBar: View {
                 Button("Clear", systemImage: "xmark") { text = "" }.buttonStyle(.round(44))
             }
         }
-        .textInputAutocapitalization(.never)
+        #if os(iOS)
+            .textInputAutocapitalization(.never)
+        #endif
         .autocorrectionDisabled()
         .submitLabel(.search)
     }
