@@ -12,11 +12,22 @@ struct PicturePicker: View {
     @State private var hasSavingFailed = false
 
     var body: some View {
+        NavigationStack {
+            pictures
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                    }
+                }
+        }
+        .alert("Couldn't save the picture", isPresented: $hasSavingFailed) {}
+    }
+
+    private var pictures: some View {
         ScrollView {
             if let host = model.hosts.first(where: { $0.id == hostID }) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                        .buttonStyle(.round())
                     Text("Choose a picture")
                         .textRole(.stepTitle)
                         .foregroundStyle(.ink)
@@ -32,7 +43,6 @@ struct PicturePicker: View {
             }
         }
         .background(.page)
-        .alert("Couldn't save the picture", isPresented: $hasSavingFailed) {}
     }
 
     private var columns: [GridItem] {

@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -62,7 +63,7 @@ private struct FullTerminal: View {
             }
             TerminalStatusBar(hostName: model.host.name, phase: model.phase, reconnect: model.reconnect)
             if model.phase == .connected {
-                KeyRow(model: model)
+                KeyRow(model: model).avoidingVerticalFold()
             }
         }
         .overlay {

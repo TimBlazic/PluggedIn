@@ -108,11 +108,13 @@ private struct CommandEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    SheetAction("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { if await save(command) { dismiss() } } }
-                        .disabled(isIncomplete)
+                    SheetAction("Save", systemImage: "checkmark") {
+                        Task { if await save(command) { dismiss() } }
+                    }
+                    .disabled(isIncomplete)
                 }
             }
         }
@@ -150,9 +152,9 @@ private struct CommandOutputView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     if model.run?.state == .running {
-                        Button("Stop") { model.stop() }
+                        SheetAction("Stop", systemImage: "stop.fill") { model.stop() }
                     } else {
-                        Button("Done") { model.dismissRun() }
+                        SheetAction("Done", systemImage: "checkmark") { model.dismissRun() }
                     }
                 }
             }
