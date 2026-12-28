@@ -8,15 +8,18 @@ struct PairingView: View {
     @State private var model: PairingModel
     /// The computer to pair again.
     private let host: Host?
+    /// A Mac to ask right away, without showing the other ways first.
+    private let computer: SharedComputer?
 
-    init(app: AppModel, host: Host? = nil) {
+    init(app: AppModel, host: Host? = nil, adding computer: SharedComputer? = nil) {
         self.host = host
+        self.computer = computer
         _model = State(initialValue: PairingModel(app: app))
     }
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            PairingStart(isPairingAgain: host != nil)
+            PairingStart(host: host)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
@@ -25,6 +28,9 @@ struct PairingView: View {
                 .navigationDestination(for: PairingModel.Step.self, destination: page)
         }
         .environment(model)
+        .task {
+            if let computer { model.add(computer) }
+        }
         .interactiveDismissDisabled(model.isWorking)
         .onDisappear(perform: model.cancel)
         .alert(
@@ -48,17 +54,33 @@ struct PairingView: View {
         case .type: AddressPage(host: host)
         case .compare(let host, let fingerprint): ComparePage(host: host, fingerprint: fingerprint)
         case .password(let host, let fingerprints): PasswordPage(host: host, fingerprints: fingerprints)
+        case .approve(let host, let code): ApprovePage(host: host, checkCode: code) { dismiss() }
         case .done(let host): DonePage(host: host) { dismiss() }
         }
     }
 }
 
 private struct PairingStart: View {
-    let isPairingAgain: Bool
+    @Environment(AppModel.self) private var app
+    @Environment(PairingModel.self) private var model
+    let host: Host?
 
     var body: some View {
-        StepPage(Text(isPairingAgain ? "Start on the computer" : "Start on the computer you want to add")) {
-            CodeDrawing().frame(maxWidth: .infinity)
+        StepPage(title) {
+            if found.isEmpty {
+                CodeDrawing().frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(found) { computer in
+                        FoundComputerRow(computer: computer) { model.add(computer) }
+                    }
+                }
+                .disabled(model.isWorking)
+                Text(host == nil ? "Another computer" : "Or with a code")
+                    .textRole(.header)
+                    .foregroundStyle(.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
             VStack(alignment: .leading, spacing: 16) {
                 step(1, "Connect the computer and this iPhone to Tailscale.")
                 step(2, "Run the setup script on the computer.")
@@ -70,6 +92,17 @@ private struct PairingStart: View {
                 .buttonStyle(.wide(.second))
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var title: Text {
+        if host != nil { return Text("Start on the computer") }
+        return Text(found.isEmpty ? "Start on the computer you want to add" : "Add a computer")
+    }
+
+    /// Only the same Mac is offered when one is paired again.
+    private var found: [SharedComputer] {
+        guard let host else { return app.foundComputers }
+        return app.sharedComputers.filter { $0.describes(host) }
     }
 
     private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
@@ -271,6 +304,40 @@ private struct PasswordPage: View {
         guard !password.isEmpty else { return }
         model.pair(host, expecting: fingerprints, password: Secret(password))
         password = ""
+    }
+}
+
+private struct ApprovePage: View {
+    let host: Host
+    let checkCode: String
+    let cancel: () -> Void
+
+    var body: some View {
+        StepPage(Text("Allow this iPhone on \(host.name)")) {
+            Text("Plugged In on the Mac asks you now. Check that it shows the same code.")
+                .textRole(.body)
+                .foregroundStyle(.quietText)
+            Text(verbatim: checkCode)
+                .font(.system(size: 34, weight: .medium, design: .monospaced))
+                .foregroundStyle(.ink)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .background(.quietFill, in: .rect(cornerRadius: 28))
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Waiting for the Mac. iCloud may need a minute.")
+                    .textRole(.status)
+                    .foregroundStyle(.quietText)
+            }
+        } actions: {
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
     }
 }
 

@@ -38,6 +38,23 @@ nonisolated final class ComputerListUITests: XCTestCase {
     }
 
     @MainActor
+    func testAddsAMacFromICloud() {
+        continueAfterFailure = false
+        let app = launch()
+        let add = app.buttons["Add MacBook Air"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        // It may lie half under the edge of the screen, where a tap doesn't reach it.
+        app.swipeUp()
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Allow this iPhone on MacBook Air"].waitForExistence(timeout: 5))
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        done.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["MacBook Air"].exists)
+    }
+
+    @MainActor
     func testAnOpenFormStillWorksAfterReturningToTheApp() {
         let app = launch()
         app.buttons["Add computer"].tap()

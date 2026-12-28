@@ -85,7 +85,8 @@ struct HostDraft: Equatable {
             machine: machine,
             chosenMachine: chosenMachine,
             screen: screen,
-            wake: wake
+            wake: wake,
+            shared: original?.shared
         )
     }
 

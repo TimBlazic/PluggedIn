@@ -19,7 +19,7 @@ struct HomeView: View {
     @AppStorage("lastComputer") private var lastComputer = ""
     @State private var home: HomeModel
     @State private var path: [Route] = []
-    @State private var isAdding = false
+    @State private var adding: Adding?
     @State private var hasLoadingFailed = false
     @State private var isSearching = false
     @State private var search = ""
@@ -51,13 +51,20 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Plugged In")
             .navigationDestination(for: Route.self, destination: destination)
-            .sheet(isPresented: $isAdding) { PairingView(app: app) }
+            .sheet(item: $adding) { PairingView(app: app, adding: $0.computer) }
         }
         .tint(.ink)
         .task { await load() }
         .task(id: watched) {
             // Reading a computer uses the key, so while the app is locked it would ask for Face ID.
             if watched != nil { await home.watch() }
+        }
+        .task(id: watched != nil) {
+            // iCloud Keychain doesn't tell apps when something arrives.
+            while watched != nil {
+                await app.readSharedComputers()
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+            }
         }
         .alert(
             home.notice?.title ?? "",
@@ -91,7 +98,7 @@ struct HomeView: View {
                     search = ""
                 }
             }
-            Button("Add computer", systemImage: "plus") { isAdding = true }
+            Button("Add computer", systemImage: "plus") { adding = Adding() }
                 .disabled(hasLoadingFailed)
         }
         .buttonStyle(.round())
@@ -112,7 +119,8 @@ struct HomeView: View {
                 title: "Add your first computer",
                 text: "See its screen, use its terminal and manage it from here.",
                 action: "Add computer"
-            ) { isAdding = true }
+            ) { adding = Adding() }
+            foundComputers
         } else {
             if isSearching {
                 SearchField(text: $search)
@@ -146,6 +154,24 @@ struct HomeView: View {
                         .foregroundStyle(.quietText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
+                }
+            }
+            .padding(.horizontal, 20)
+            if !isSearching { foundComputers }
+        }
+    }
+
+    @ViewBuilder
+    private var foundComputers: some View {
+        let computers = app.foundComputers.filter { !app.hiddenComputers.contains($0.id) }
+        if !computers.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(computers) { computer in
+                    FoundComputerRow(computer: computer) {
+                        adding = Adding(computer: computer)
+                    } hide: {
+                        app.hide(computer)
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -189,6 +215,13 @@ struct HomeView: View {
             hasLoadingFailed = true
         }
     }
+}
+
+/// The sheet that adds a computer.
+private struct Adding: Identifiable {
+    let id = UUID()
+    /// A Mac from iCloud, or `nil` to choose there.
+    var computer: SharedComputer?
 }
 
 private struct HomeSummary: View {

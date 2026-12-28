@@ -13,6 +13,7 @@ struct AppDependencies {
     var credentials: any CredentialStore
     var owner: any OwnerAuthenticating
     var pairing: any HostPairing
+    var exchange: any PairingExchange
     var sessions: SessionPool
     var reachability: any HostReachabilityChecking
     var savedCommands: SavedCommandStore
@@ -22,7 +23,7 @@ struct AppDependencies {
 
     static func forLaunch() -> AppDependencies {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-demo") { return .demo() }
+            if ProcessInfo.processInfo.arguments.contains("-demo") { return .demo(found: [.sample]) }
         #endif
         return .live()
     }
@@ -38,6 +39,7 @@ struct AppDependencies {
             credentials: credentials,
             owner: owner,
             pairing: connector,
+            exchange: CloudPairingExchange(group: Bundle.main.sharedKeychainGroup),
             sessions: SessionPool(connector: connector),
             reachability: TCPReachabilityChecker(),
             savedCommands: .shared,
@@ -47,7 +49,11 @@ struct AppDependencies {
 
     #if DEBUG
         /// Sample computers that answer without a network, for design work and UI tests.
-        static func demo(hosts: [Host] = Host.samples) -> AppDependencies {
+        ///
+        /// - Parameter found: Macs in iCloud Keychain. They allow this iPhone soon after it asks.
+        static func demo(hosts: [Host] = Host.samples, found: [SharedComputer] = []) -> AppDependencies {
+            let exchange = InMemoryPairingExchange(found)
+            if !found.isEmpty { Task { await exchange.allowEveryRequest() } }
             let trust = InMemoryTrustStore(paired: hosts)
             let connector = FakeHostConnector(
                 offline: [Host.asleep.id],
@@ -60,6 +66,7 @@ struct AppDependencies {
                 credentials: InMemoryCredentialStore(),
                 owner: FakeOwnerAuthenticator(),
                 pairing: connector,
+                exchange: exchange,
                 sessions: SessionPool(connector: connector),
                 reachability: connector,
                 savedCommands: SavedCommandStore(

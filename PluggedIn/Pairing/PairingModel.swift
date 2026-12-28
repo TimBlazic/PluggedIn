@@ -1,7 +1,8 @@
 import Observation
 import PluggedInCore
+import UIKit
 
-/// Leads from a pairing code or a typed address to a paired computer.
+/// Leads from a Mac in iCloud Keychain, a pairing code or a typed address to a paired computer.
 @Observable
 final class PairingModel {
     enum Step: Hashable {
@@ -9,6 +10,8 @@ final class PairingModel {
         case type
         case compare(Host, HostKeyFingerprint)
         case password(Host, Set<HostKeyFingerprint>)
+        /// Waits until the owner allows this iPhone on the Mac, which shows the same code.
+        case approve(Host, checkCode: String)
         case done(Host)
     }
 
@@ -30,6 +33,25 @@ final class PairingModel {
             path.append(.password(recognized(code.host), code.fingerprints))
         } catch {
             problem = PairingProblem(error)
+        }
+    }
+
+    /// Adds a Mac that was found in iCloud Keychain, once its owner allows this iPhone there.
+    func add(_ computer: SharedComputer) {
+        start {
+            do {
+                let answered = try await self.app.requestAccess(
+                    to: computer,
+                    deviceName: UIDevice.current.name
+                ) { self.path = [.approve(computer.host, checkCode: $0)] }
+                let host = self.recognized(answered.host)
+                try await self.app.pair(host, expecting: answered.code.fingerprints)
+                try Task.checkCancellation()
+                self.path = [.done(host)]
+            } catch {
+                self.path = []
+                throw error
+            }
         }
     }
 
@@ -66,9 +88,8 @@ final class PairingModel {
     /// A computer that is already in the list is paired again instead of being added twice.
     private func recognized(_ host: Host) -> Host {
         guard
-            let known = app.hosts.first(where: {
-                $0.address == host.address && $0.port == host.port && $0.username == host.username
-            })
+            let known = app.hosts.first(where: { $0.id == host.id })
+                ?? app.hosts.first(where: { $0.hasSameLogin(as: host) })
         else { return host }
         var wake = host.wake ?? known.wake
         wake?.helper = known.wake?.helper
@@ -82,7 +103,8 @@ final class PairingModel {
             machine: host.platform == known.platform ? known.machine : nil,
             chosenMachine: known.chosenMachine,
             screen: host.screen ?? known.screen,
-            wake: wake
+            wake: wake,
+            shared: host.id == known.id ? host.shared : known.shared
         )
     }
 
