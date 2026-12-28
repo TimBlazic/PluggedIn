@@ -1,7 +1,9 @@
+import DesignSystem
 import SwiftUI
 
 /// Keys the iPhone keyboard doesn't have, above it.
 struct KeyRow: View {
+    @Environment(\.verticalBarEdge) private var barEdge
     let model: TerminalModel
 
     var body: some View {
@@ -19,21 +21,33 @@ struct KeyRow: View {
                 key("/", label: "Slash") { model.type("/") }
                 key("~", label: "Tilde") { model.type("~") }
                 key("-", label: "Dash") { model.type("-") }
-                PasteButton(payloadType: String.self) { strings in
-                    model.paste(strings.joined(separator: "\n"))
+                if barEdge == nil {
+                    pasteButton
+                        .buttonBorderShape(.roundedRectangle(radius: 8))
+                        .tint(.gray)
+                    hideKeyboardButton.buttonStyle(KeyStyle())
                 }
-                .labelStyle(.iconOnly)
-                .buttonBorderShape(.roundedRectangle(radius: 8))
-                .tint(.gray)
-                Button(action: model.hideKeyboard) { Image(systemName: "keyboard.chevron.compact.down") }
-                    .buttonStyle(KeyStyle())
-                    .accessibilityLabel("Hide keyboard")
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
         }
+        .clipped()
         .scrollIndicators(.hidden)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .verticalToolbarItem(placement: .bottomBar, isPresented: barEdge != nil) { pasteButton }
+        .verticalToolbarItem(placement: .bottomBar, isPresented: barEdge != nil) { hideKeyboardButton }
+    }
+
+    private var pasteButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            model.paste(strings.joined(separator: "\n"))
+        }
+        .labelStyle(.iconOnly)
+    }
+
+    private var hideKeyboardButton: some View {
+        Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down", action: model.hideKeyboard)
+            .labelStyle(.iconOnly)
     }
 
     private func key(_ title: String, label: String, action: @escaping () -> Void) -> some View {

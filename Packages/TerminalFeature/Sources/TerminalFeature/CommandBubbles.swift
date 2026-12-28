@@ -20,7 +20,7 @@ struct CommandBubbles: View {
         .background(.page)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
-                if command.isEmpty, !transcript.isRunning { suggestions }
+                if command.isEmpty, !transcript.isRunning { suggestions.avoidingVerticalFold() }
                 bar
             }
         }

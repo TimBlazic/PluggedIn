@@ -1,3 +1,4 @@
+import DesignSystem
 import PluggedInCore
 import SwiftUI
 
@@ -32,10 +33,10 @@ struct HostEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    SheetAction("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
+                    SheetAction("Save", systemImage: "checkmark") { Task { await save() } }
                         .disabled(draft.host == nil)
                 }
             }

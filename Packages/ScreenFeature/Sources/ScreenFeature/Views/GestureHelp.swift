@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 struct GestureHelp: View {
@@ -12,7 +13,7 @@ struct GestureHelp: View {
                     LabeledContent("Click", value: "Tap")
                     LabeledContent("Drag", value: "Move one finger")
                 }
-                Section("Below the picture") {
+                Section("Outside the picture") {
                     LabeledContent("Move the pointer", value: "Move one finger")
                     LabeledContent("Click", value: "Tap")
                     LabeledContent("Drag", value: "Hold, then move")
@@ -32,7 +33,9 @@ struct GestureHelp: View {
             .navigationTitle("Gestures")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button("Done") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetAction("Done", systemImage: "checkmark") { dismiss() }
+                }
             }
         }
         .presentationDetents([.medium, .large])

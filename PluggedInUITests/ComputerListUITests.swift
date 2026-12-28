@@ -42,9 +42,8 @@ nonisolated final class ComputerListUITests: XCTestCase {
         continueAfterFailure = false
         let app = launch()
         let add = app.buttons["Add MacBook Air"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
-        // It may lie half under the edge of the screen, where a tap doesn't reach it.
-        app.swipeUp()
+        // On a small screen it starts below the edge, where the list hasn't made it yet.
+        for _ in 0..<4 where !add.waitForExistence(timeout: 3) || !add.isHittable { app.swipeUp() }
         add.tap()
         XCTAssertTrue(app.staticTexts["Allow this iPhone on MacBook Air"].waitForExistence(timeout: 5))
         let done = app.buttons["Done"]
@@ -59,8 +58,10 @@ nonisolated final class ComputerListUITests: XCTestCase {
         let app = launch()
         app.buttons["Add computer"].tap()
 
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+        XCTAssertTrue(
+            app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended
+        )
         app.activate()
 
         let cancel = app.buttons["Cancel"]
@@ -83,16 +84,17 @@ nonisolated final class ComputerListUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(folder.waitForExistence(timeout: 5))
-        folder.buttons["Back"].tap()
+        app.buttons["Back"].tap()
         XCTAssertTrue(folder.waitForNonExistence(timeout: 5))
 
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(folder.waitForExistence(timeout: 5))
-        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let list = app.collectionViews.firstMatch
+        let edge = list.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
         edge.press(
             forDuration: 0.05,
-            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+            thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
         )
         XCTAssertTrue(folder.waitForNonExistence(timeout: 5))
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -103,6 +105,172 @@ nonisolated final class ComputerListUITests: XCTestCase {
         app.buttons["Close Files"].tap()
         XCTAssertTrue(files.waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testSearchSurvivesResizingAndOpensTheSelectedComputer() {
+        continueAfterFailure = false
+        let app = launch()
+        let device = XCUIDevice.shared
+        let original = device.orientation
+        defer { device.orientation = original }
+        device.orientation = .portrait
+
+        let search = app.buttons["Search"]
+        let add = app.buttons["Add computer"]
+        XCTAssertTrue(search.isHittable && add.isHittable)
+        XCTAssertFalse(search.frame.intersects(add.frame))
+        search.tap()
+        fill("Search computers", with: "mini", in: app)
+        device.orientation = .landscapeLeft
+        let field = app.textFields["Search computers"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "mini")
+        XCTAssertFalse(app.staticTexts["Office PC"].exists)
+        app.staticTexts["Mac mini"].firstMatch.tap()
+        let terminal = app.buttons["Terminal"]
+        XCTAssertTrue(terminal.waitForExistence(timeout: 5))
+        device.orientation = .portrait
+        for action in ["Screen", "Terminal", "Files", "Power"] {
+            XCTAssertTrue(app.buttons[action].wait(for: \.isHittable, toEqual: true, timeout: 5), "\(action)")
+        }
+        terminal.tap()
+        XCTAssertTrue(app.buttons["Full terminal"].waitForExistence(timeout: 5))
+        app.buttons["Full terminal"].tap()
+        XCTAssertTrue(app.buttons["Escape"].waitForExistence(timeout: 5))
+        let single = app.buttons["Single commands"]
+        if !single.exists { app.buttons["More"].tap() }
+        XCTAssertTrue(single.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCameraFallbackKeepsManualPairingAvailable() {
+        continueAfterFailure = false
+        let app = launch()
+        app.buttons["Add computer"].tap()
+        app.buttons["Open the camera"].tap()
+        let manual = app.buttons["Type an address instead"]
+        XCTAssertTrue(manual.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        manual.tap()
+        XCTAssertTrue(app.textFields["Address"].waitForExistence(timeout: 5))
+    }
+
+    #if compiler(>=6.4.4) && targetEnvironment(simulator)
+        @MainActor
+        private func withDuo(
+            at angle: CGFloat,
+            _ test: @MainActor (XCUIDevice, XCUIHinge, XCUIApplication) -> Void
+        )
+            throws
+        {
+            let device = XCUIDevice.shared
+            guard let hinge = device.hinge else { throw XCTSkip("Requires an iPhone Duo simulator") }
+            continueAfterFailure = false
+            let originalAngle = hinge.angle
+            let originalOrientation = device.orientation
+            defer {
+                hinge.angle = originalAngle
+                device.orientation = originalOrientation
+            }
+
+            device.orientation = .portrait
+            hinge.angle = angle
+            test(device, hinge, launch())
+        }
+
+        @MainActor
+        func testDuoFileSearchKeepsItsFilterWhenRotating() throws {
+            try withDuo(at: .pi) { device, _, app in
+                app.staticTexts["Mac mini"].firstMatch.tap()
+                app.buttons["Files"].tap()
+                let search = app.buttons["Search"]
+                XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                XCTAssertEqual(search.frame.midX, app.buttons["Upload"].frame.midX, accuracy: 3)
+                search.tap()
+                let field = app.searchFields.firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 5))
+                field.typeText("Doc")
+                let documents = app.buttons["Documents"]
+                let desktop = app.buttons["Desktop"]
+                XCTAssertTrue(desktop.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(documents.exists)
+                device.orientation = .landscapeLeft
+                let horizontal = app.textFields["Search this folder"]
+                XCTAssertTrue(horizontal.waitForExistence(timeout: 5))
+                XCTAssertEqual(horizontal.value as? String, "Doc")
+                device.orientation = .portrait
+                XCTAssertTrue(documents.waitForExistence(timeout: 5))
+                XCTAssertFalse(desktop.exists)
+            }
+        }
+
+        @MainActor
+        func testDuoTerminalKeepsKeyboardControlsOnTheSide() throws {
+            try withDuo(at: .pi) { _, hinge, app in
+                app.staticTexts["Mac mini"].firstMatch.tap()
+                app.buttons["Terminal"].tap()
+                app.buttons["Full terminal"].tap()
+                for angle: CGFloat in [.pi, 0] {
+                    hinge.angle = angle
+                    let hide = app.buttons["Hide keyboard"]
+                    XCTAssertTrue(hide.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                    // The mode switch can move into More when the onscreen keyboard takes up space.
+                    let x = app.buttons["Back"].frame.midX
+                    XCTAssertEqual(hide.frame.midX, x, accuracy: 3)
+                    XCTAssertEqual(app.buttons["Paste"].frame.midX, x, accuracy: 3)
+                    XCTAssertTrue(app.buttons["Escape"].isHittable)
+                }
+                app.buttons["Hide keyboard"].tap()
+                XCTAssertTrue(
+                    app.buttons["Single commands"].wait(for: \.isHittable, toEqual: true, timeout: 5)
+                )
+            }
+        }
+
+        @MainActor
+        func testFoldingKeepsActionsAtTheSideAndPreservesSearch() throws {
+            try withDuo(at: 0) { device, hinge, app in
+                let search = app.buttons["Search"]
+                let add = app.buttons["Add computer"]
+                let mini = app.staticTexts["Mac mini"].firstMatch
+                let office = app.staticTexts["Office PC"].firstMatch
+
+                @MainActor func checkActions(_ name: String, vertical: Bool) {
+                    XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                    XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                    let snapshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                    snapshot.name = name
+                    snapshot.lifetime = .keepAlways
+                    self.add(snapshot)
+                    if vertical {
+                        XCTAssertEqual(search.frame.midX, add.frame.midX, accuracy: 3)
+                    } else {
+                        XCTAssertEqual(search.frame.midY, add.frame.midY, accuracy: 3)
+                    }
+                    XCTAssertFalse(search.frame.intersects(add.frame))
+                }
+
+                checkActions("Closed", vertical: true)
+                XCTAssertLessThan(mini.frame.maxY, office.frame.minY)
+                hinge.angle = .pi
+                checkActions("Open", vertical: true)
+                XCTAssertEqual(mini.frame.midY, office.frame.midY, accuracy: 3)
+                device.orientation = .landscapeLeft
+                checkActions("Inner portrait", vertical: false)
+                device.orientation = .portrait
+                hinge.angle = .pi / 2
+                checkActions("Book", vertical: true)
+                XCTAssertLessThan(mini.frame.maxX, office.frame.minX)
+                search.tap()
+                fill("Search computers", with: "mini", in: app)
+                hinge.angle = 0
+                let field = app.textFields["Search computers"]
+                XCTAssertTrue(field.waitForExistence(timeout: 5))
+                XCTAssertEqual(field.value as? String, "mini")
+                XCTAssertTrue(mini.isHittable)
+                XCTAssertFalse(office.exists)
+            }
+        }
+    #endif
 
     /// Returns once the opening animation is over, because a tap during it only skips it.
     @MainActor

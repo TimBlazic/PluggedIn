@@ -1,3 +1,4 @@
+import DesignSystem
 import ManageFeature
 import PluggedInCore
 import SwiftUI
@@ -29,13 +30,11 @@ struct HostDetailView: View {
             openTerminal: { open(.terminal(host.id)) }
         )
         .id(Version(host, pairings: pairings))
-        .toolbar {
-            Menu("More", systemImage: "ellipsis") {
-                Button("Edit", systemImage: "pencil") { isEditing = true }
-                Button("Pair again", systemImage: "qrcode") { isPairing = true }
-                Button("Delete computer", systemImage: "trash", role: .destructive) {
-                    isConfirmingDelete = true
-                }
+        .moreActions {
+            Button("Edit", systemImage: "pencil") { isEditing = true }
+            Button("Pair again", systemImage: "qrcode") { isPairing = true }
+            Button("Delete computer", systemImage: "trash", role: .destructive) {
+                isConfirmingDelete = true
             }
         }
         .sheet(isPresented: $isEditing) {

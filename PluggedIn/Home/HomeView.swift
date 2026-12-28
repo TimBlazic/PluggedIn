@@ -16,6 +16,10 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppLock.self) private var lock
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalBarEdge) private var barEdge
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var columns: PageColumns?
     @AppStorage("lastComputer") private var lastComputer = ""
     @State private var home: HomeModel
     @State private var path: [Route] = []
@@ -44,11 +48,19 @@ struct HomeView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 30)
             }
-            .safeAreaBar(edge: .top) { header.padding(.bottom, 8) }
+            .safeAreaBar(edge: .top) {
+                if barEdge == nil { header.padding(.bottom, 8) }
+            }
             .scrollEdgeEffectStyle(.hard, for: .top)
             .background(.page)
             .refreshable { await home.refresh() }
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbarVisibility(barEdge == nil ? .hidden : .visible, for: .navigationBar)
+            .toolbar {
+                if barEdge != nil {
+                    ToolbarItemGroup(placement: .primaryAction) { actions }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
             .navigationTitle("Plugged In")
             .navigationDestination(for: Route.self, destination: destination)
             .sheet(item: $adding) { PairingView(app: app, adding: $0.computer) }
@@ -89,21 +101,26 @@ struct HomeView: View {
         HStack(spacing: 10) {
             Text("Plugged In").textRole(.header).accessibilityAddTraits(.isHeader)
             Spacer()
-            if !app.hosts.isEmpty {
-                Button(
-                    isSearching ? "Stop searching" : "Search",
-                    systemImage: isSearching ? "xmark" : "magnifyingglass"
-                ) {
-                    isSearching.toggle()
-                    search = ""
-                }
-            }
-            Button("Add computer", systemImage: "plus") { adding = Adding() }
-                .disabled(hasLoadingFailed)
+            actions
         }
         .buttonStyle(.round())
         .padding(.horizontal, 20)
         .padding(.top, 8)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if !app.hosts.isEmpty {
+            Button(
+                isSearching ? "Stop searching" : "Search",
+                systemImage: isSearching ? "xmark" : "magnifyingglass"
+            ) {
+                isSearching.toggle()
+                search = ""
+            }
+        }
+        Button("Add computer", systemImage: "plus") { adding = Adding() }
+            .disabled(hasLoadingFailed)
     }
 
     @ViewBuilder
@@ -123,20 +140,26 @@ struct HomeView: View {
             foundComputers
         } else {
             if isSearching {
-                SearchField(text: $search)
+                SearchField(text: $search).avoidingVerticalFold()
             } else {
-                HomeSummary(statuses: app.hosts.map(home.status))
-                if let host = lastHost {
-                    Button("Continue on \(host.name)") {
-                        path =
-                            host.screen == nil
-                            ? [.computer(host.id)] : [.computer(host.id), .screen(host.id)]
+                let layout =
+                    pageColumns.map { AnyLayout(HStackLayout(spacing: $0.spacing)) }
+                    ?? AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
+                layout {
+                    HomeSummary(statuses: app.hosts.map(home.status))
+                        .frame(width: pageColumns?.leading, alignment: .leading)
+                    if let host = lastHost {
+                        Button("Continue on \(host.name)") {
+                            path =
+                                host.screen == nil
+                                ? [.computer(host.id)] : [.computer(host.id), .screen(host.id)]
+                        }
+                        .buttonStyle(.wide(.main))
                     }
-                    .buttonStyle(.wide(.main))
-                    .padding(.horizontal, 20)
                 }
+                .padding(.horizontal, 20)
             }
-            VStack(spacing: 8) {
+            cards {
                 ForEach(foundHosts) { host in
                     HostCard(
                         host: host,
@@ -156,7 +179,6 @@ struct HomeView: View {
                         .padding(.horizontal, 4)
                 }
             }
-            .padding(.horizontal, 20)
             if !isSearching { foundComputers }
         }
     }
@@ -165,7 +187,7 @@ struct HomeView: View {
     private var foundComputers: some View {
         let computers = app.foundComputers.filter { !app.hiddenComputers.contains($0.id) }
         if !computers.isEmpty {
-            VStack(spacing: 8) {
+            cards {
                 ForEach(computers) { computer in
                     FoundComputerRow(computer: computer) {
                         adding = Adding(computer: computer)
@@ -174,8 +196,29 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
         }
+    }
+
+    private func cards(@ViewBuilder _ cards: () -> some View) -> some View {
+        LazyVGrid(columns: grid, spacing: 8, content: cards)
+            .onGeometryChange(for: PageColumns?.self) { proxy in
+                PageColumns(proxy, minimumWidth: 330, spacing: 16)
+            } action: {
+                columns = $0
+            }
+            .padding(.horizontal, 20)
+    }
+
+    private var pageColumns: PageColumns? {
+        width == .regular && !typeSize.isAccessibilitySize ? columns : nil
+    }
+
+    private var grid: [GridItem] {
+        guard let pageColumns else { return [GridItem(.flexible())] }
+        return [
+            GridItem(.fixed(pageColumns.leading), spacing: pageColumns.spacing),
+            GridItem(.flexible()),
+        ]
     }
 
     private var foundHosts: [Host] {
@@ -234,7 +277,7 @@ private struct HomeSummary: View {
         }
         .textRole(.summary)
         .accessibilityElement(children: .combine)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 4)
         .padding(.top, 4)
     }
 
@@ -268,6 +311,7 @@ private struct HomeMessage: View {
             Button(action, action: perform).buttonStyle(.wide(.main))
         }
         .padding(.horizontal, 20)
+        .avoidingVerticalFold()
     }
 }
 

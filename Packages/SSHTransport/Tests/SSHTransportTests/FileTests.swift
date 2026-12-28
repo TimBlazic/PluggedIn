@@ -47,7 +47,7 @@ struct FileTests {
         await #expect(throws: RemoteFileError.notFound) { try await files.contents(of: path("/missing")) }
     }
 
-    @Test(arguments: [0, 1, 32 * 1024, 32 * 1024 + 1, 5 * 1024 * 1024 + 3])
+    @Test(arguments: [0, 1, 32_768, 32_769, 5_242_883])
     func uploadsAndDownloads(size: Int) async throws {
         let data = randomData(size)
         let source = folder.url.appending(path: "source")

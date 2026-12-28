@@ -140,7 +140,7 @@ You do steps 1 and 2 once, and steps 3 and 4 for each computer.
 
 ### 1. Put the app on your iPhone
 
-The app isn't in the App Store yet, so you build it on a Mac with Xcode 26.5 or later.
+The app isn't in the App Store yet, so you build it on a Mac with Xcode 26.5 or later. For iPhone Duo, build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/) so the controls can move to the side and the layout can adapt to the fold.
 
 ```bash
 git clone https://github.com/TimBlazic/PluggedIn.git
