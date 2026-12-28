@@ -19,7 +19,7 @@ struct PairingView: View {
             PairingStart(isPairingAgain: host != nil)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        SheetAction("Cancel", systemImage: "xmark") { dismiss() }
                     }
                 }
                 .navigationDestination(for: PairingModel.Step.self, destination: page)
@@ -115,7 +115,7 @@ private struct ScanPage: View {
         StepPage(Text("Point your iPhone at the computer")) {
             Group {
                 switch isReady {
-                case true: CodeScanner(found: model.scanned).overlay { CornerMarks().padding(56) }
+                case true: CodeScanner(found: model.scanned).overlay { CornerMarks().padding(32) }
                 case false:
                     ContentUnavailableView(
                         "The camera isn't available",
@@ -126,7 +126,9 @@ private struct ScanPage: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 440)
+            .containerRelativeFrame(.vertical) { height, _ in
+                min(440, max(220, height * 0.65))
+            }
             .background(.quietFill)
             .clipShape(.rect(cornerRadius: 38))
         } actions: {
@@ -152,7 +154,7 @@ private struct CornerMarks: View {
     }
 }
 
-private struct CornerMark: Shape {
+nonisolated private struct CornerMark: Shape {
     func path(in rect: CGRect) -> Path {
         let radius: CGFloat = 18
         let length: CGFloat = 40
@@ -169,6 +171,7 @@ private struct CornerMark: Shape {
 }
 
 private struct AddressPage: View {
+    @Environment(\.verticalBarEdge) private var edge
     @Environment(PairingModel.self) private var model
     @State private var draft: HostDraft
 
@@ -183,17 +186,31 @@ private struct AddressPage: View {
             .disabled(model.isWorking)
             .navigationTitle("Address")
             .navigationBarTitleDisplayMode(.inline)
+            .verticalToolbarItem(placement: .confirmationAction, isPresented: edge != nil) { next }
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    if let host = draft.host { model.check(host) }
-                } label: {
-                    if model.isWorking { ProgressView() } else { Text("Next") }
+                if edge == nil {
+                    next
+                        .buttonStyle(.wide(.main))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .avoidingVerticalFold()
                 }
-                .buttonStyle(.wide(.main))
-                .disabled(draft.host == nil || model.isWorking)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
             }
+    }
+
+    private var next: some View {
+        Button {
+            if let host = draft.host { model.check(host) }
+        } label: {
+            if model.isWorking {
+                ProgressView()
+            } else if edge != nil {
+                Label("Next", systemImage: "arrow.forward")
+            } else {
+                Text("Next")
+            }
+        }
+        .disabled(draft.host == nil || model.isWorking)
     }
 }
 
@@ -275,27 +292,44 @@ private struct PasswordPage: View {
 }
 
 private struct DonePage: View {
+    @Environment(\.verticalBarEdge) private var edge
     @Environment(AppModel.self) private var app
     let host: Host
     let close: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Spacer()
-            MachinePicture((app.hosts.first { $0.id == host.id } ?? host).shownMachine)
-                .frame(maxWidth: 330)
-            Text(host.name)
-                .textRole(.computerName)
-                .foregroundStyle(.ink)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text("Ready to use").textRole(.body).foregroundStyle(.quietText)
-            Spacer()
-            Button("Done", action: close).buttonStyle(.wide(.main))
+        ScrollView {
+            VStack(spacing: 8) {
+                MachinePicture((app.hosts.first { $0.id == host.id } ?? host).shownMachine)
+                    .frame(maxWidth: 330)
+                Text(host.name)
+                    .textRole(.computerName)
+                    .foregroundStyle(.ink)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Ready to use").textRole(.body).foregroundStyle(.quietText)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .toolbar {
+            if edge != nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark", action: close)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if edge == nil {
+                Button("Done", action: close)
+                    .buttonStyle(.wide(.main))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+            }
+        }
+        .avoidingVerticalFold()
         .background(.page)
         .navigationBarBackButtonHidden()
     }

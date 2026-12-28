@@ -47,22 +47,24 @@ struct LogoPage<Content: View>: View {
     static var diameter: CGFloat { 123 }
 
     var body: some View {
-        GeometryReader { proxy in
-            let height = proxy.size.height
-            socket
-                .fill(.ink, style: FillStyle(eoFill: true))
-                .frame(width: Self.diameter, height: Self.diameter)
-                .position(x: proxy.size.width / 2, y: height * 390 / 844)
-                .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: "Plugged In"))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("logo")
-            content
-                .frame(maxWidth: .infinity)
-                .padding(.top, height * 499 / 844)
+        ScrollView {
+            VStack(spacing: 24) {
+                socket
+                    .fill(.ink, style: FillStyle(eoFill: true))
+                    .frame(width: Self.diameter, height: Self.diameter)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(verbatim: "Plugged In"))
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityIdentifier("logo")
+                content
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
         }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .avoidingVerticalFold()
         .background(.page)
-        .ignoresSafeArea()
     }
 }
 

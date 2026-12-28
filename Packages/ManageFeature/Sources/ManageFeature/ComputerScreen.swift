@@ -11,6 +11,9 @@ public struct ComputerScreen: View {
     }
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var columns: PageColumns?
     @State private var health: HealthModel
     @State private var power: PowerModel
     @State private var wake: WakeModel
@@ -64,18 +67,18 @@ public struct ComputerScreen: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                picture.frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(host.name)
-                        .textRole(.computerName)
-                        .foregroundStyle(.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    status.textRole(.body).foregroundStyle(.quietText)
-                }
-                .padding(.top, 12)
-                actions.padding(.top, 26)
-                details.padding(.top, 26)
+            let pair = width == .regular && !typeSize.isAccessibilitySize ? columns : nil
+            let layout =
+                pair.map { AnyLayout(HStackLayout(alignment: .top, spacing: $0.spacing)) }
+                ?? AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
+            layout {
+                overview.frame(width: pair?.leading)
+                details.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onGeometryChange(for: PageColumns?.self) { proxy in
+                PageColumns(proxy, minimumWidth: 320, spacing: 32)
+            } action: {
+                columns = $0
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 20)
@@ -103,9 +106,24 @@ public struct ComputerScreen: View {
         .onChange(of: wake.state) { if wake.state == .awake { attempt += 1 } }
     }
 
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            picture.frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(host.name)
+                    .textRole(.computerName)
+                    .foregroundStyle(.ink)
+                    .accessibilityAddTraits(.isHeader)
+                status.textRole(.body).foregroundStyle(.quietText)
+            }
+            .padding(.top, 12)
+            actions.padding(.top, 26)
+        }
+    }
+
     @ViewBuilder
     private var picture: some View {
-        let picture = MachinePicture(host.shownMachine, isAsleep: health.problem != nil).frame(width: 244)
+        let picture = MachinePicture(host.shownMachine, isAsleep: health.problem != nil).frame(maxWidth: 244)
         if let choosePicture {
             Button(action: choosePicture) { picture.contentShape(.rect) }
                 .buttonStyle(.plain)
@@ -126,17 +144,22 @@ public struct ComputerScreen: View {
     }
 
     private var actions: some View {
-        HStack(alignment: .top) {
-            if let openScreen {
-                RoundAction("Screen", "display", isProminent: true, perform: openScreen)
-                Spacer(minLength: 0)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 4) { actionButtons }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), alignment: .top)], spacing: 16) {
+                actionButtons
             }
-            RoundAction("Terminal", "terminal", isProminent: openScreen == nil, perform: openTerminal)
-            Spacer(minLength: 0)
-            RoundAction("Files", "folder") { page = .files }
-            Spacer(minLength: 0)
-            RoundAction("Power", "power") { isShowingPower = true }
         }
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        if let openScreen {
+            RoundAction("Screen", "display", isProminent: true, perform: openScreen)
+        }
+        RoundAction("Terminal", "terminal", isProminent: openScreen == nil, perform: openTerminal)
+        RoundAction("Files", "folder") { page = .files }
+        RoundAction("Power", "power") { isShowingPower = true }
     }
 
     @ViewBuilder
@@ -225,7 +248,8 @@ private struct RoundAction: View {
                 .foregroundStyle(.ink)
                 .accessibilityHidden(true)
         }
-        .frame(minWidth: 72)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 }
 

@@ -31,7 +31,6 @@ final class ZoomingScrollView: UIScrollView, UIScrollViewDelegate {
         delegate = self
         showsVerticalScrollIndicator = false
         showsHorizontalScrollIndicator = false
-        contentInsetAdjustmentBehavior = .never
         picture.isAccessibilityElement = true
         picture.accessibilityLabel = label
         addSubview(picture)
@@ -46,10 +45,29 @@ final class ZoomingScrollView: UIScrollView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         if bounds.size != laidOutSize, bounds.width > 0, bounds.height > 0 {
+            let zoom = zoomScale
+            let focus = CGPoint(
+                x: (contentOffset.x + laidOutSize.width / 2) / max(contentSize.width, 1),
+                y: (contentOffset.y + laidOutSize.height / 2) / max(contentSize.height, 1)
+            )
             laidOutSize = bounds.size
             fit()
+            if zoom > 1 {
+                zoomScale = min(zoom, maximumZoomScale)
+                center()
+                contentOffset = CGPoint(
+                    x: offset(focus.x, length: contentSize.width, in: bounds.width),
+                    y: offset(focus.y, length: contentSize.height, in: bounds.height)
+                )
+            }
         }
         center()
+    }
+
+    /// Keep the same point in the picture centered, up to the nearest edge.
+    private func offset(_ fraction: CGFloat, length: CGFloat, in space: CGFloat) -> CGFloat {
+        guard length > space else { return (length - space) / 2 }
+        return min(max(fraction * length - space / 2, 0), length - space)
     }
 
     private func fit() {

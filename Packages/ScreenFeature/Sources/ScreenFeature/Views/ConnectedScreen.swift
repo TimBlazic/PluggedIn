@@ -7,8 +7,11 @@ struct ConnectedScreen: View {
     @Bindable var pointer: PointerInput
     let controls: ScreenControls
 
+    @Environment(\.verticalBarEdge) private var barEdge
+    @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.dismiss) private var dismiss
+    @State private var rotation = ScreenRotation()
     @State private var isKeyboardShown = false
     @State private var isHelpShown = false
 
@@ -18,31 +21,79 @@ struct ConnectedScreen: View {
         pointer = controls.pointer
     }
 
-    private var isSideways: Bool { height == .compact }
+    private var customSideBar: Bool { height == .compact && barEdge == nil }
 
     var body: some View {
-        ScreenCanvas(model: controls, isKeyboardShown: isKeyboardShown)
-            .overlay(alignment: .bottom) {
-                if !isSideways, !isKeyboardShown {
-                    Text("Slide here to move the pointer")
-                        .textRole(.status)
-                        .foregroundStyle(.quietText)
-                        .padding(.bottom, 24)
-                        .opacity(pointer.hasUsedTrackpad ? 0 : 1)
-                        .animation(.easeOut, value: pointer.hasUsedTrackpad)
-                        .allowsHitTesting(false)
+        #if compiler(>=6.4)
+            if #available(iOS 27.1, *) {
+                screen.toolbar {
+                    if barEdge != nil { verticalControls }
+                }
+            } else {
+                screen
+            }
+        #else
+            screen
+        #endif
+    }
+
+    private var screen: some View {
+        ScreenCanvas(model: controls, isKeyboardShown: isKeyboardShown, rotation: rotation)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !customSideBar && (barEdge == nil || isKeyboardShown) {
+                    bottomControls.avoidingVerticalFold()
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !isSideways { bottomControls } }
-            .safeAreaInset(edge: .trailing, spacing: 0) { if isSideways { sideControls } }
-            .background(isSideways ? .black : .page)
-            .toolbarVisibility(isSideways ? .hidden : .automatic, for: .navigationBar)
-            .toolbar {
-                Button("Turn sideways", systemImage: "rotate.right") { turn(to: .landscapeRight) }
-                Menu("More", systemImage: "ellipsis") { menu }
+            .safeAreaInset(edge: .trailing, spacing: 0) {
+                if customSideBar {
+                    ScrollView { sideControls }
+                        .scrollIndicators(.hidden)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .defaultScrollAnchor(.center, for: .alignment)
+                        .frame(width: 66)
+                }
             }
+            .background(customSideBar ? .black : .page)
+            .toolbarVisibility(customSideBar ? .hidden : .automatic, for: .navigationBar)
+            .toolbar {
+                if width == .compact && barEdge == nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Turn sideways", systemImage: "rotate.right") { rotation.turnSideways() }
+                    }
+                }
+            }
+            .moreActions { menu }
             .sheet(isPresented: $isHelpShown) { GestureHelp(desktop: controls.desktop) }
-            .onDisappear { turn(to: .portrait) }
+            .onDisappear { rotation.restoreIfNeeded() }
+    }
+
+    #if compiler(>=6.4)
+        @available(iOS 27.1, *)
+        @ToolbarContentBuilder
+        private var verticalControls: some ToolbarContent {
+            let desktop = controls.desktop
+            if !isKeyboardShown {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    shortcut(desktop.search, symbol: "magnifyingglass")
+                    shortcut(desktop.overview, symbol: "rectangle.3.group")
+                    shortcut(desktop.switchApps, symbol: "square.on.square")
+                }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    shortcut(desktop.previous, symbol: "chevron.left")
+                    shortcut(desktop.next, symbol: "chevron.right")
+                }
+                .visibilityPriority(.low)
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                keyboardButton
+                pasteButton
+            }
+            .visibilityPriority(.high)
+        }
+    #endif
+
+    private func shortcut(_ action: Shortcut, symbol: String) -> some View {
+        Button(action.name, systemImage: symbol) { controls.perform(action) }
     }
 
     private var bottomControls: some View {
@@ -50,7 +101,7 @@ struct ConnectedScreen: View {
             if isKeyboardShown {
                 HStack(spacing: 8) {
                     KeyRow(keyboard: controls.keyboard, platform: model.host.platform)
-                    keyboardButton.buttonStyle(.round(52))
+                    if barEdge == nil { keyboardButton.buttonStyle(.round(52)) }
                 }
             } else {
                 DesktopRow(controls: controls)
@@ -74,7 +125,7 @@ struct ConnectedScreen: View {
             Button(controls.desktop.overview.name, systemImage: "rectangle.3.group") {
                 controls.perform(controls.desktop.overview)
             }
-            Button("Turn upright", systemImage: "rotate.left") { turn(to: .portrait) }
+            Button("Turn upright", systemImage: "rotate.left") { rotation.turnUpright() }
             Menu("More", systemImage: "ellipsis") { menu }
         }
         .buttonStyle(.round(50))
@@ -93,12 +144,6 @@ struct ConnectedScreen: View {
 
     private var pasteButton: some View {
         Button("Paste", systemImage: "doc.on.clipboard") { model.typePhoneClipboard() }
-    }
-
-    private func turn(to orientation: UIInterfaceOrientationMask) {
-        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientation))
     }
 
     @ViewBuilder private var menu: some View {
