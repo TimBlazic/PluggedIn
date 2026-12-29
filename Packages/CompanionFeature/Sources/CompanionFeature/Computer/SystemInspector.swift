@@ -9,6 +9,8 @@ public struct SystemInspector: ComputerInspecting {
         "/usr/local/bin/tailscale",
         "/opt/homebrew/bin/tailscale",
         "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+        "/run/current-system/sw/bin/tailscale",
+        "/nix/var/nix/profiles/default/bin/tailscale",
     ]
 
     public init() {}
