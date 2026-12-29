@@ -39,12 +39,17 @@ public enum PairingAnswer: String, Codable, Sendable {
 
 /// The details of a computer that can change later, for example when it gets a new name in Tailscale.
 public struct SharedDetails: Hashable, Codable, Sendable {
+    /// Older entries used the Mac's ID as the local host ID.
+    public var computerID: Host.ID?
+    /// The Mac may temporarily stop advertising wake when running on battery.
+    fileprivate var wakeHelper: Host.ID?
     public var address: HostAddress
     public var port: NetworkPort
     public var screen: ScreenMethod?
     public var macAddress: MACAddress?
 
     public init(_ host: Host) {
+        computerID = host.id
         address = host.address
         port = host.port
         screen = host.screen
@@ -53,20 +58,27 @@ public struct SharedDetails: Hashable, Codable, Sendable {
 }
 
 extension Host {
+    /// The local ID stays with saved commands, pins and wake references on this iPhone.
+    public var sharedComputerID: Host.ID? { shared.map { $0.computerID ?? id } }
+
     /// This computer with what changed on the Mac since it last told the app about itself.
     ///
     /// Only the fields that changed there are replaced, so what the owner edited stays. The pinned identity isn't
     /// part of this: if it changed too, the app refuses to connect.
     public func following(_ computer: SharedComputer) -> Host {
-        let new = SharedDetails(computer.code.host)
-        guard computer.id == id, let old = shared, old != new else { return self }
+        guard computer.id == sharedComputerID, let old = shared else { return self }
+        var new = SharedDetails(computer.code.host)
+        if new.macAddress == nil { new.wakeHelper = wake?.helper ?? old.wakeHelper }
+        guard old != new else { return self }
         var host = self
         host.shared = new
         if new.address != old.address { host.address = new.address }
         if new.port != old.port { host.port = new.port }
         if new.screen != old.screen { host.screen = new.screen }
         if new.macAddress != old.macAddress {
-            host.wake = new.macAddress.map { WakeSettings(macAddress: $0, helper: wake?.helper) }
+            host.wake = new.macAddress.map {
+                WakeSettings(macAddress: $0, helper: wake?.helper ?? old.wakeHelper)
+            }
         }
         return host
     }

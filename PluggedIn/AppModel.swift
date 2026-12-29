@@ -103,7 +103,7 @@ extension AppModel {
         guard let computers = try? await dependencies.exchange.computers() else { return }
         if computers != sharedComputers { sharedComputers = computers }
         for host in hosts {
-            guard let computer = computers.first(where: { $0.id == host.id }) else { continue }
+            guard let computer = computers.first(where: { $0.id == host.sharedComputerID }) else { continue }
             let new = host.following(computer)
             guard new != host else { continue }
             if (new.address, new.port) != (host.address, host.port) {
@@ -181,7 +181,7 @@ struct PairingDeclinedError: Error {}
 extension SharedComputer {
     /// Whether this is a computer that is already in the list, perhaps added with a QR code.
     func describes(_ host: Host) -> Bool {
-        host.id == id || code.host.hasSameLogin(as: host)
+        host.sharedComputerID == id || code.host.hasSameLogin(as: host)
     }
 }
 

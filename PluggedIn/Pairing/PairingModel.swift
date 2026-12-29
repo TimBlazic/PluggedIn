@@ -88,7 +88,7 @@ final class PairingModel {
     /// A computer that is already in the list is paired again instead of being added twice.
     private func recognized(_ host: Host) -> Host {
         guard
-            let known = app.hosts.first(where: { $0.id == host.id })
+            let known = app.hosts.first(where: { $0.sharedComputerID == host.id || $0.id == host.id })
                 ?? app.hosts.first(where: { $0.hasSameLogin(as: host) })
         else { return host }
         var wake = host.wake ?? known.wake
@@ -104,7 +104,7 @@ final class PairingModel {
             chosenMachine: known.chosenMachine,
             screen: host.screen ?? known.screen,
             wake: wake,
-            shared: host.id == known.id ? host.shared : known.shared
+            shared: host.shared ?? known.shared
         )
     }
 
