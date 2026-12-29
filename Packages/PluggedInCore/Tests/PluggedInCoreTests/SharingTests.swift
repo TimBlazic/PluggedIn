@@ -83,6 +83,31 @@ struct SharingTests {
         #expect(followed.following(moved) == followed)
     }
 
+    @Test func wakeHelperSurvivesBatteryPowerAndRelaunch() throws {
+        let mains = SharedComputer(code: code)
+        let helper = UUID()
+        var host = mains.host
+        host.wake?.helper = helper
+        var battery = mains
+        battery.code.host.wake = nil
+        host = host.following(battery)
+        #expect(host.wake == nil)
+        battery.code.host.port = .ssh
+        host = host.following(battery)
+        let restored = try JSONDecoder().decode(Host.self, from: JSONEncoder().encode(host))
+        #expect(restored.following(mains).wake?.helper == helper)
+    }
+
+    @Test func anOlderICloudPairingStillFollowsTheMac() throws {
+        var mac = SharedComputer(code: code)
+        var host = mac.host
+        host.shared?.computerID = nil
+        let saved = try JSONEncoder().encode(host)
+        let restored = try JSONDecoder().decode(Host.self, from: saved)
+        mac.code.host.address = try #require(HostAddress("new.example.ts.net"))
+        #expect(restored.following(mac).address == mac.host.address)
+    }
+
     @Test func aComputerFromAQRCodeDoesNotFollowICloud() throws {
         var moved = SharedComputer(code: code)
         moved.code.host.address = try #require(HostAddress("new.example.ts.net"))

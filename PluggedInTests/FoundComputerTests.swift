@@ -125,6 +125,38 @@ struct FoundComputerTests {
         #expect(app.foundComputers.isEmpty)
     }
 
+    @Test func pairingAnExistingComputerThroughICloudKeepsItsLocalIDAndFollowsMoves() async throws {
+        var mac = SharedComputer.sample
+        let host = Host(
+            name: "Mine",
+            address: mac.host.address,
+            username: mac.host.username,
+            platform: .macOS
+        )
+        let app = Self.app(hosts: [host], exchange: exchange, defaults: defaults)
+        try await app.load()
+        // The fake SSH server derives its key from the local host ID.
+        mac.code.fingerprints = [FakeHostConnector.key(of: host).fingerprint]
+        try await exchange.share(mac)
+        let model = PairingModel(app: app)
+        model.add(mac)
+        try await wait { !model.path.isEmpty }
+
+        let request = try #require(try await exchange.requests().first)
+        mac.answers[request.id] = .allowed
+        try await exchange.share(mac)
+        try await wait { !model.isWorking }
+        try #require(model.problem == nil)
+        mac.code.host.address = try #require(HostAddress("moved.example.ts.net"))
+        try await exchange.share(mac)
+        await app.readSharedComputers()
+        #expect(app.hosts.map(\.id) == [host.id])
+        #expect(app.hosts.first?.name == "Mine")
+        #expect(app.hosts.first?.address == mac.host.address)
+        #expect(app.foundComputers.isEmpty)
+        #expect(await app.isPaired(host))
+    }
+
     @Test func aNewAddressIsFollowedButANewIdentityIsNot() async throws {
         let host = SharedComputer.sample.host
         let app = Self.app(hosts: [host], exchange: exchange, defaults: defaults)

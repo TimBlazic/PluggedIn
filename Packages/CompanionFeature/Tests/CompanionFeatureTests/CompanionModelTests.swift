@@ -135,6 +135,23 @@ struct CompanionModelTests {
         #expect(try keys.contains(key))
     }
 
+    @Test func allowingAndRemovingAnExistingPhonePreservesItsRestrictions() async throws {
+        let line = "from=\"192.0.2.1\",restrict " + key.authorizedKeysLine(deviceName: "iPhone")
+        try keys.add(line)
+        let url = folder.appending(path: ".ssh/authorized_keys")
+        let original = try Data(contentsOf: url)
+        let model = makeModel()
+        let request = try await ask()
+        await model.inspect()
+        await model.allow(request)
+        #expect(try await answer(to: request) == .allowed)
+        #expect(try Data(contentsOf: url) == original)
+        let phone = try #require(model.phones.first)
+        #expect(phone.wasPairedBefore)
+        await model.remove(phone)
+        #expect(try Data(contentsOf: url) == original)
+    }
+
     @Test func aKeyThatWasUndoneNeedsANewConfirmation() async throws {
         let model = makeModel()
         let request = try await ask()

@@ -47,22 +47,27 @@ struct LogoPage<Content: View>: View {
     static var diameter: CGFloat { 123 }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                socket
-                    .fill(.ink, style: FillStyle(eoFill: true))
-                    .frame(width: Self.diameter, height: Self.diameter)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(verbatim: "Plugged In"))
-                    .accessibilityAddTraits(.isImage)
-                    .accessibilityIdentifier("logo")
-                content
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let height = proxy.size.height + insets.top + insets.bottom
+            ScrollView {
+                // Measured from the screen, so the logo stays still when the content changes.
+                VStack(spacing: max(12, height * 109 / 844 - Self.diameter / 2)) {
+                    socket
+                        .fill(.ink, style: FillStyle(eoFill: true))
+                        .frame(width: Self.diameter, height: Self.diameter)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: "Plugged In"))
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityIdentifier("logo")
+                    content
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, max(20, height * 390 / 844 - Self.diameter / 2 - insets.top))
+                .padding(.bottom, 20)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .defaultScrollAnchor(.center, for: .alignment)
-        .scrollBounceBehavior(.basedOnSize)
         .avoidingVerticalFold()
         .background(.page)
     }
