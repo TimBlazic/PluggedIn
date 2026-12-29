@@ -12,8 +12,11 @@ struct AuthorizedKeys: Sendable {
     }
 
     func contains(_ key: DevicePublicKey) throws -> Bool {
-        let key = Data(key.authorizedKey.utf8)
-        return try lines().contains { $0 == key || $0.starts(with: key + Data(" ".utf8)) }
+        let pattern = try NSRegularExpression(pattern: key.authorizedKeyPattern)
+        return try lines().contains { line in
+            let text = String(decoding: line, as: UTF8.self)
+            return pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
     }
 
     /// Appends the line, so another program that writes to the file at the same time loses nothing.

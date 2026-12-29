@@ -42,6 +42,15 @@ public struct DevicePublicKey: Hashable, Sendable {
     /// The type and the key as they start a line in `authorized_keys`, without a label.
     public var authorizedKey: String { "\(Self.type) \(wireFormat.base64EncodedString())" }
 
+    /// One pattern for the Mac app, grep -E and PowerShell. OpenSSH allows one options field
+    /// before the key. Its quoted values can contain spaces and escaped quotes.
+    public var authorizedKeyPattern: String {
+        let quoted = #""([^"\\]|\\.)*""#
+        let options = "(([^ \t\"#]|\(quoted))+[ \t]+)?"
+        let blob = wireFormat.base64EncodedString().replacing("+", with: "[+]")
+        return "^[ \t]*\(options)\(Self.type)[ \t]+\(blob)([ \t\r]|$)"
+    }
+
     public var fingerprint: String { HostKey(wireFormat: wireFormat).fingerprint.description }
 
     /// Eight characters the owner compares on two screens. They leave out letters that look like numbers.

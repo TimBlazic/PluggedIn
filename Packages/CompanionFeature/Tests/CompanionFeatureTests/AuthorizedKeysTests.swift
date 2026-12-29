@@ -44,6 +44,14 @@ struct AuthorizedKeysTests {
         #expect(try keys.contains(key))
     }
 
+    @Test func recognizesOptionsAndWhitespaceButIgnoresComments() throws {
+        let spaced = key.authorizedKey.replacing(" ", with: "\t")
+        try write(" \tcommand=\"echo \\\"hello world\\\"\",restrict\t\(spaced)\r\n")
+        #expect(try keys.contains(key))
+        try write("  # \(line)\nssh-ed25519 AAAA \(line)\n\(key.authorizedKey)extra\n")
+        #expect(try !keys.contains(key))
+    }
+
     @Test func removesOnlyTheSameLine() throws {
         let other = key.authorizedKey + " pluggedin-other\n"
         try write(other)
