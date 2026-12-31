@@ -52,6 +52,14 @@ struct AuthorizedKeysTests {
         #expect(try !keys.contains(key))
     }
 
+    /// OpenSSH only escapes a quote. A backslash before another backslash is an ordinary character.
+    @Test func readsBackslashesInOptionsLikeOpenSSH() throws {
+        try write(#"command="a\\" b" "# + line + "\n")
+        #expect(try keys.contains(key))
+        try write(#"command="C:\\folder\\" "# + line + "\n")
+        #expect(try !keys.contains(key))
+    }
+
     @Test func removesOnlyTheSameLine() throws {
         let other = key.authorizedKey + " pluggedin-other\n"
         try write(other)

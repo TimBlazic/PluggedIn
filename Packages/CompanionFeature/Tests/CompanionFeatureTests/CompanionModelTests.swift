@@ -152,6 +152,38 @@ struct CompanionModelTests {
         #expect(try Data(contentsOf: url) == original)
     }
 
+    @Test func removingSaysSoIfTheOwnerRestrictedTheLineSince() async throws {
+        let model = makeModel()
+        let request = try await ask()
+        await model.inspect()
+        await model.allow(request)
+        let url = folder.appending(path: ".ssh/authorized_keys")
+        let restricted = Data(("restrict " + key.authorizedKeysLine(deviceName: "iPhone") + "\n").utf8)
+        try restricted.write(to: url)
+        await model.remove(try #require(model.phones.first))
+        #expect(model.problem == .keyStillThere)
+        #expect(try Data(contentsOf: url) == restricted)
+        let phone = try #require(model.phones.first)
+        #expect(phone.wasPairedBefore)
+        await model.remove(phone)
+        #expect(model.phones.isEmpty)
+    }
+
+    /// Earlier versions added a bare copy next to a restricted key.
+    @Test func removingTheAddedCopySaysSoIfAnotherLineHasTheKey() async throws {
+        let model = makeModel()
+        let request = try await ask()
+        await model.inspect()
+        await model.allow(request)
+        let restricted = "restrict " + key.authorizedKeysLine(deviceName: "iPhone")
+        try keys.add(restricted)
+        await model.remove(try #require(model.phones.first))
+        #expect(model.problem == .keyStillThere)
+        let url = folder.appending(path: ".ssh/authorized_keys")
+        #expect(try String(contentsOf: url, encoding: .utf8) == restricted + "\n")
+        #expect(model.phones.first?.wasPairedBefore == true)
+    }
+
     @Test func aKeyThatWasUndoneNeedsANewConfirmation() async throws {
         let model = makeModel()
         let request = try await ask()

@@ -157,6 +157,37 @@ struct FoundComputerTests {
         #expect(await app.isPaired(host))
     }
 
+    @Test func pairingAgainOnBatteryPowerKeepsTheWakeHelper() async throws {
+        let mains = SharedComputer.sample
+        let helper = UUID()
+        var host = mains.host
+        host.wake = WakeSettings(macAddress: try #require(MACAddress("a4:83:e7:12:9b:01")), helper: helper)
+        var plugged = mains
+        plugged.code.host.wake = host.wake.map { WakeSettings(macAddress: $0.macAddress) }
+        host.shared = plugged.host.shared
+        var battery = mains
+        battery.code.host.wake = nil
+        battery.code.fingerprints = [FakeHostConnector.key(of: host).fingerprint]
+        let app = Self.app(hosts: [host], exchange: exchange, defaults: defaults)
+        try await app.load()
+        try await exchange.share(battery)
+        await app.readSharedComputers()
+        #expect(app.hosts.first?.wake == nil)
+
+        let model = PairingModel(app: app)
+        model.add(battery)
+        try await wait { !model.path.isEmpty }
+        let request = try #require(try await exchange.requests().first)
+        battery.answers[request.id] = .allowed
+        try await exchange.share(battery)
+        try await wait { !model.isWorking }
+        try #require(model.problem == nil)
+
+        try await exchange.share(plugged)
+        await app.readSharedComputers()
+        #expect(app.hosts.first?.wake?.helper == helper)
+    }
+
     @Test func aNewAddressIsFollowedButANewIdentityIsNot() async throws {
         let host = SharedComputer.sample.host
         let app = Self.app(hosts: [host], exchange: exchange, defaults: defaults)

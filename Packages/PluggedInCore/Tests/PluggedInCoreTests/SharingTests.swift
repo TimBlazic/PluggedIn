@@ -98,6 +98,18 @@ struct SharingTests {
         #expect(restored.following(mains).wake?.helper == helper)
     }
 
+    @Test func wakeWithoutAHelperStaysThatWayAfterBatteryPower() throws {
+        let mains = SharedComputer(code: code)
+        var host = mains.host
+        host.wake?.helper = UUID()
+        var battery = mains
+        battery.code.host.wake = nil
+        host = host.following(battery)
+        // The owner sets wake up again meanwhile, and chooses no helper.
+        host.wake = mains.host.wake
+        #expect(host.following(mains).wake == mains.host.wake)
+    }
+
     @Test func anOlderICloudPairingStillFollowsTheMac() throws {
         var mac = SharedComputer(code: code)
         var host = mac.host

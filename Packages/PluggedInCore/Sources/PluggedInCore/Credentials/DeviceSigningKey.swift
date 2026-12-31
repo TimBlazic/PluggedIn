@@ -43,9 +43,10 @@ public struct DevicePublicKey: Hashable, Sendable {
     public var authorizedKey: String { "\(Self.type) \(wireFormat.base64EncodedString())" }
 
     /// One pattern for the Mac app, grep -E and PowerShell. OpenSSH allows one options field
-    /// before the key. Its quoted values can contain spaces and escaped quotes.
+    /// before the key. Its quoted values can contain spaces and escaped quotes. A backslash
+    /// escapes nothing but a quote, so the last one before a quote always belongs to it.
     public var authorizedKeyPattern: String {
-        let quoted = #""([^"\\]|\\.)*""#
+        let quoted = #""([^"\\]|\\+[^\\])*""#
         let options = "(([^ \t\"#]|\(quoted))+[ \t]+)?"
         let blob = wireFormat.base64EncodedString().replacing("+", with: "[+]")
         return "^[ \t]*\(options)\(Self.type)[ \t]+\(blob)([ \t\r]|$)"

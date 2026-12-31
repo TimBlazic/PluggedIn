@@ -167,11 +167,12 @@ struct KeyInstallerTests {
             #expect(try contents(home.url) == "#" + line + line)
         }
 
-        @Test func keepsOptionsOnAnExistingKey() throws {
+        @Test(arguments: [#"command="echo hello world",restrict"#, #"command="a\\" b""#])
+        func keepsOptionsOnAnExistingKey(options: String) throws {
             let home = try TemporaryFolder()
             let folder = home.url.appending(path: ".ssh")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let restricted = "command=\"echo hello world\",restrict\t" + line
+            let restricted = options + "\t" + line
             try Data(restricted.utf8).write(to: folder.appending(path: "authorized_keys"))
             try install(in: home.url)
             #expect(try contents(home.url) == restricted)
