@@ -52,6 +52,13 @@ final class CommandTranscript {
         }
     }
 
+    /// Returns when the running command has ended, and throws if it isn't known how.
+    func waitForEnd() async throws -> TerminalJob.Ending {
+        await task?.value
+        guard case .finished = entries.last?.state else { throw HostConnectionError.channelRefused }
+        return .finished
+    }
+
     func stop() {
         guard isRunning else { return }
         task?.cancel()
@@ -78,7 +85,7 @@ final class CommandTranscript {
             )
         } catch HostConnectionError.timedOut {
             return .failed(
-                "Not finished after two minutes. It may still be running on \(host.name). Use the full terminal for long commands."
+                "Not finished after an hour. It may still be running on \(host.name). Use the full terminal for long commands."
             )
         } catch HostConnectionError.outputTooLarge {
             return .failed("It printed too much to show here. Use the full terminal.")

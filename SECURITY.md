@@ -17,3 +17,5 @@ The rules the code must follow are in [the architecture](docs/architecture.md#se
 - The Mac app doesn't change how your Mac accepts logins. Remote Login that you turn on yourself accepts passwords from every network the Mac is in. `setup.sh` limits them to Tailscale if it is the one that turns Remote Login on.
 - Commands you save in the app are not in the phone's backups, so they don't move to a new phone.
 - With **Share automatically** on, everything you copy on the phone goes to that computer the next time its screen is open, passwords included. In the other direction the app skips what a Mac's password manager marks as private, but not every program marks it, and Windows and Linux don't say. It's off until you turn it on for a computer.
+- A terminal that keeps running stays open on the computer, logged in as you, until you end it or restart the computer. Its socket and settings are in `~/.pluggedin`, which only your account and administrators can open. Turn off **Keep running** in the terminal's menu if you don't want this.
+- A notification shows the name of the computer and of the program on the lock screen, never the command's arguments or output.

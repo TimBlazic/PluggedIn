@@ -30,8 +30,9 @@ struct SSHHostSession: HostSession {
         }
     }
 
-    func openShell(size: TerminalSize) async throws -> any ShellChannel {
-        try await SSHShell.open(over: connection, platform: platform, size: size)
+    func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel {
+        let line = try command.map { try CommandLineEncoder(platform: platform).commandLine(for: $0) }
+        return try await SSHShell.open(over: connection, platform: platform, size: size, running: line)
     }
 
     func openTunnel(to port: NetworkPort) async throws -> any Tunnel {

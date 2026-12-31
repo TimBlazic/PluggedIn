@@ -12,7 +12,8 @@ struct SSHShell: ShellChannel {
     static func open(
         over connection: SSHConnection,
         platform: HostPlatform,
-        size: TerminalSize
+        size: TerminalSize,
+        running commandLine: String?
     ) async throws -> SSHShell {
         let received = ChannelOutput()
         let started = Deferred<Void>()
@@ -40,7 +41,11 @@ struct SSHShell: ShellChannel {
                 terminalModes: SSHTerminalModes([:])
             )
         )
-        channel.request(SSHChannelRequestEvent.ShellRequest(wantReply: true))
+        if let commandLine {
+            channel.request(ExecHandler.request(for: commandLine))
+        } else {
+            channel.request(SSHChannelRequestEvent.ShellRequest(wantReply: true))
+        }
         do {
             try await started.value(within: connection.timing.channelLimit, on: channel.eventLoop)
         } catch {

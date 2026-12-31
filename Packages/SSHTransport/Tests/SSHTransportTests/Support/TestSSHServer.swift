@@ -188,6 +188,7 @@ private final class TestSessionHandler: ChannelInboundHandler {
 
     private let server: TestSSHServer
     private var mode = Mode.idle
+    private var hasTerminal = false
     private var input = Data()
 
     init(server: TestSSHServer) { self.server = server }
@@ -198,7 +199,10 @@ private final class TestSessionHandler: ChannelInboundHandler {
         case let event as SSHChannelRequestEvent.ExecRequest:
             guard confirm(channel) else { return }
             mode = .exec(event.command)
+            // Nothing closes the input of a terminal.
+            if hasTerminal { run(event.command, on: channel) }
         case let event as SSHChannelRequestEvent.PseudoTerminalRequest:
+            hasTerminal = true
             server.record("pty \(event.term) \(event.terminalCharacterWidth)x\(event.terminalRowHeight)")
             _ = confirm(channel)
         case let event as SSHChannelRequestEvent.WindowChangeRequest:
