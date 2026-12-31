@@ -10,6 +10,7 @@ final class ScriptedConnector: HostConnecting {
         var failures: [any Error] = []
         var attempts = 0
         var sessions: [ScriptedSession] = []
+        var answer: ScriptedSession.Answer?
     }
 
     private let state = Mutex(State())
@@ -23,11 +24,16 @@ final class ScriptedConnector: HostConnecting {
         state.withLock { $0.failures += errors }
     }
 
+    /// What computers print for the app's own scripts. Without it they refuse them.
+    func answer(_ answer: @escaping ScriptedSession.Answer) {
+        state.withLock { $0.answer = answer }
+    }
+
     func connect(to host: Host) async throws -> any HostSession {
         try state.withLock { state in
             state.attempts += 1
             if !state.failures.isEmpty { throw state.failures.removeFirst() }
-            let session = ScriptedSession()
+            let session = ScriptedSession(answer: state.answer)
             state.sessions.append(session)
             return session
         }
@@ -35,6 +41,19 @@ final class ScriptedConnector: HostConnecting {
 }
 
 final class ScriptedSession: HostSession {
+    typealias Answer = @Sendable (_ script: String) async throws -> String
+
+    private let answer: Answer?
+
+    init(answer: Answer?) { self.answer = answer }
+
+    func run(_ command: RemoteCommand) async throws -> CommandResult {
+        guard let answer, case .script(let script) = command.body else {
+            throw HostConnectionError.channelRefused
+        }
+        return CommandResult(exitStatus: 0, standardOutput: Data(try await answer(script).utf8))
+    }
+
     private struct State {
         var shells: [ScriptedShell] = []
         var isClosed = false
@@ -45,8 +64,8 @@ final class ScriptedSession: HostSession {
     var shells: [ScriptedShell] { state.withLock { $0.shells } }
     var isClosed: Bool { state.withLock { $0.isClosed } }
 
-    func openShell(size: TerminalSize) async throws -> any ShellChannel {
-        let shell = ScriptedShell(size: size)
+    func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel {
+        let shell = ScriptedShell(size: size, command: command)
         state.withLock { $0.shells.append(shell) }
         return shell
     }
@@ -66,7 +85,10 @@ final class ScriptedShell: ShellChannel {
     private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
     private let state: Mutex<State>
 
-    init(size: TerminalSize) {
+    let command: RemoteCommand?
+
+    init(size: TerminalSize, command: RemoteCommand? = nil) {
+        self.command = command
         state = Mutex(State(sizes: [size]))
         (output, continuation) = AsyncThrowingStream.makeStream()
     }

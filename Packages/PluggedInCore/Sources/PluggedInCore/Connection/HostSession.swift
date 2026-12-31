@@ -17,7 +17,10 @@ public protocol HostConnecting: Sendable {
 public protocol HostSession: Sendable {
     /// Runs a command and returns its result, whatever the exit status.
     func run(_ command: RemoteCommand) async throws -> CommandResult
-    func openShell(size: TerminalSize) async throws -> any ShellChannel
+    /// Opens a terminal.
+    ///
+    /// - Parameter command: What to run in it, or `nil` for the owner's own shell.
+    func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel
     /// Forwards to a port the computer listens on locally.
     func openTunnel(to port: NetworkPort) async throws -> any Tunnel
     func openFiles() async throws -> any RemoteFileSystem
@@ -25,6 +28,12 @@ public protocol HostSession: Sendable {
     /// Returns when the connection has ended, for whatever reason. Returns at once if it already has.
     func waitUntilClosed() async
     func close() async
+}
+
+extension HostSession {
+    public func openShell(size: TerminalSize) async throws -> any ShellChannel {
+        try await openShell(size: size, running: nil)
+    }
 }
 
 public enum HostConnectionError: Error, Equatable, Sendable {

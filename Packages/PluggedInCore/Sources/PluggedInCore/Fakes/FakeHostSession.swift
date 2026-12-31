@@ -80,7 +80,10 @@
             return try handler(command)
         }
 
-        public func openShell(size: TerminalSize) async throws -> any ShellChannel {
+        public func openShell(
+            size: TerminalSize,
+            running command: RemoteCommand?
+        ) async throws -> any ShellChannel {
             guard !isClosed else { throw HostConnectionError.closed }
             return EchoShell()
         }
