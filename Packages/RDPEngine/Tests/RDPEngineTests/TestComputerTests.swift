@@ -194,7 +194,7 @@
         }
 
         var clipboardTexts: [String] {
-            events.compactMap { if case .clipboard(let text) = $0 { text } else { nil } }
+            events.compactMap { if case .clipboard(let text, _) = $0 { text } else { nil } }
         }
 
         func press(_ key: ScreenKey) async {
