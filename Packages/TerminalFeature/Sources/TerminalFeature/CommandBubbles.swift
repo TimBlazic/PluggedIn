@@ -5,6 +5,7 @@ import SwiftUI
 /// Each command as a bubble, with what it printed below.
 struct CommandBubbles: View {
     let transcript: CommandTranscript
+    let watcher: WorkWatcher
     @State private var command = ""
 
     var body: some View {
@@ -20,7 +21,8 @@ struct CommandBubbles: View {
         .background(.page)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
-                if command.isEmpty, !transcript.isRunning { suggestions }
+                if transcript.isRunning { WatchButton(watcher: watcher, host: transcript.host, watch: watch) }
+                if command.isEmpty, !transcript.isRunning { suggestions.avoidingVerticalFold() }
                 bar
             }
         }
@@ -68,6 +70,13 @@ struct CommandBubbles: View {
     private var prompt: String {
         let name = transcript.folder?.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last
         return name.map { "Run in \($0)" } ?? "Run on \(transcript.host.name)"
+    }
+
+    private func watch() async -> WorkWatcher.Answer {
+        guard transcript.isRunning, let command = transcript.entries.last?.command else {
+            return .nothingRuns
+        }
+        return await watcher.watch(command, on: transcript.host) { try await transcript.waitForEnd() }
     }
 
     private func run() {

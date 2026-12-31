@@ -21,7 +21,7 @@ struct FilePreviewView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { dismiss() }
+                        SheetAction("Done", systemImage: "checkmark") { dismiss() }
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button("Download", systemImage: "arrow.down.circle") {
@@ -42,7 +42,6 @@ struct FilePreviewView: View {
             TextPreview(text: text, isCut: isCut)
         case .image(let image):
             ZoomableImage(image: image, label: DisplayText.line(file.path.name), isZoomed: $isZoomed)
-                .ignoresSafeArea(edges: .bottom)
                 // Moving around in a large picture would close the sheet.
                 .interactiveDismissDisabled(isZoomed)
         case .document(let copy):
@@ -162,7 +161,7 @@ struct DownloadedFileView: View {
             .quickLookPreview($opened)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    SheetAction("Done", systemImage: "checkmark") { dismiss() }
                 }
             }
         }

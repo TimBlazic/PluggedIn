@@ -22,7 +22,7 @@ See and control the screen, use the terminal, move files and manage Macs, Window
 
 </div>
 
-Everything travels through one SSH connection inside your own [Tailscale](https://tailscale.com) network. There is no Plugged In server or account, and no app of ours to install on your computers.
+Everything travels through one SSH connection inside your own [Tailscale](https://tailscale.com) network. There is no Plugged In server or account, and nothing of ours has to be installed on your computers.
 
 > [!NOTE]
 > **Early development.** Expect rough edges.
@@ -50,7 +50,7 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **One tap** for Spotlight, Mission Control, the next desktop and switching apps. Windows and Linux get their own versions, such as the Start menu and Task View.
 - **A full keyboard** with esc, ctrl, opt, cmd, tab, arrows and function keys, and shortcuts such as Ctrl+Alt+Delete.
 - **Unlock a Mac with one tap.** Confirm with Face ID, and the app types the password you saved on its lock screen.
-- **Shared clipboard:** copy text from the computer or send it there.
+- **Shared clipboard:** copy text from the computer or send it there. Turn on **Share automatically** for a computer, and what you copy moves both ways while its screen is open.
 - **Turn it sideways** for a larger picture.
 
 <table align="center">
@@ -83,6 +83,8 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 
 - **Commands as a conversation:** each command is a bubble, with its output below.
 - **A full terminal** is one tap away, with a row for esc, tab, ctrl, alt, arrows and symbols.
+- **Keeps running:** leave the app or lose the connection, and the full terminal carries on where you left it. Macs can do this already; Linux needs `tmux` or `screen`. On Windows the terminal ends with the connection.
+- **Tells you when it's done:** ask for a notification when a command finishes or an AI agent such as Claude Code waits for you in the full terminal. Leave the app in the background: closing it from the app switcher stops the watching.
 - **Asks first** before it pastes several lines, opens a link or lets a program copy to your clipboard.
 
 <table align="center">
@@ -112,6 +114,7 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Processes:** search, sort and quit what is slowing it down.
 - **Power:** lock, sleep, restart or shut down. Each asks first.
 - **Saved commands:** keep the scripts you run often and start them with one tap.
+- **Clipboard:** copy text from a Mac or Linux computer or send it there without opening its screen. Linux needs `wl-clipboard` or `xclip`.
 
 <table align="center">
   <tr>
@@ -141,7 +144,7 @@ You do steps 1 and 2 once, and steps 3 and 4 for each computer.
 
 ### 1. Put the app on your iPhone
 
-The app isn't in the App Store yet, so you build it on a Mac with Xcode 26.5 or later.
+The app isn't in the App Store yet, so you build it on a Mac with Xcode 26.5 or later. For iPhone Duo, build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/) so the controls can move to the side and the layout can adapt to the fold.
 
 ```bash
 git clone https://github.com/TimBlazic/PluggedIn.git
@@ -229,6 +232,17 @@ That's it. Tap **Screen** and enter the login for the screen once. You can save 
 > [!TIP]
 > No camera at hand? Choose **Type an address instead**, enter the computer's Tailscale name and your user name there, and compare the fingerprint the app shows with the one on the computer.
 
+### Without a code, from Mac to iPhone
+
+A small Mac app can replace steps 3 and 4 on a Mac. Your Macs then show up in Plugged In by themselves, through your own iCloud Keychain. It isn't ready to download yet, so build it with the same team and bundle identifier as the iPhone app.
+
+1. Check that both devices use the same Apple Account and that **Passwords & Keychain** is on in their iCloud settings.
+2. Run the `PluggedInMac` scheme on the Mac. It shows what is still off, such as Remote Login, and opens the right settings.
+3. On the iPhone, tap **Add** next to the Mac.
+4. On the Mac, check that both show the same code, click **Allow** and confirm with Touch ID or your password.
+
+Every iPhone has to be allowed once on every Mac. The screen still asks for its own login. [How it works](docs/icloud-pairing.md) is documented.
+
 ### Optional: wake a sleeping computer
 
 A computer can't be reached through Tailscale while it sleeps, so another paired computer in the same network has to send the wake signal.
@@ -248,6 +262,7 @@ A computer can't be reached through Tailscale while it sleeps, so another paired
 | The Mac refuses the right screen password | Turn off **Remote Management** and turn on **Screen Sharing** in System Settings > General > Sharing. |
 | The live screen is slow | Put the computer on a cable or on 5 GHz Wi-Fi. |
 | "The computer's identity changed" | If you reinstalled the computer, run the setup script again and choose **More > Pair again**. If you didn't, don't connect. |
+| A Mac doesn't show up by itself | Both devices use the same Apple Account with **Passwords & Keychain** on, and the Mac app says the Mac is ready. iCloud can need a few minutes. A QR code always works too. |
 | The QR code doesn't fit | Make the terminal window taller, then run the script again. |
 
 ## Security
@@ -261,7 +276,7 @@ Read [what the app doesn't protect against](SECURITY.md#what-the-app-does-not-pr
 
 ## Development
 
-To try the app without any computers, run it in a simulator and turn on the `-demo` launch argument in the scheme. It starts with sample computers that need no network.
+To try the app without any computers, run it in a simulator and turn on the `-demo` launch argument in the scheme. It starts with sample computers that need no network. The Mac app has the same argument, followed by `ready`, `request` or `unprepared`.
 
 | Package | Job |
 | --- | --- |
@@ -273,6 +288,7 @@ To try the app without any computers, run it in a simulator and turn on the `-de
 | `ScreenFeature` | Seeing and controlling the screen, and the VNC engine |
 | `RDPEngine` | The RDP engine |
 | `ManageFeature` | Health, processes, files and power |
+| `CompanionFeature` | The Mac app, which lets iPhones in without a QR code |
 
 Start with [the architecture](docs/architecture.md). [The design](docs/design.md) describes how every screen looks. [CONTRIBUTING.md](CONTRIBUTING.md) covers tests and pull requests.
 

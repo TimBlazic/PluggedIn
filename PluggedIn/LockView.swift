@@ -48,21 +48,28 @@ struct LogoPage<Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let height = proxy.size.height
-            socket
-                .fill(.ink, style: FillStyle(eoFill: true))
-                .frame(width: Self.diameter, height: Self.diameter)
-                .position(x: proxy.size.width / 2, y: height * 390 / 844)
-                .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: "Plugged In"))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("logo")
-            content
+            let insets = proxy.safeAreaInsets
+            let height = proxy.size.height + insets.top + insets.bottom
+            ScrollView {
+                // Measured from the screen, so the logo stays still when the content changes.
+                VStack(spacing: max(12, height * 109 / 844 - Self.diameter / 2)) {
+                    socket
+                        .fill(.ink, style: FillStyle(eoFill: true))
+                        .frame(width: Self.diameter, height: Self.diameter)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: "Plugged In"))
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityIdentifier("logo")
+                    content
+                }
                 .frame(maxWidth: .infinity)
-                .padding(.top, height * 499 / 844)
+                .padding(.top, max(20, height * 390 / 844 - Self.diameter / 2 - insets.top))
+                .padding(.bottom, 20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .avoidingVerticalFold()
         .background(.page)
-        .ignoresSafeArea()
     }
 }
 

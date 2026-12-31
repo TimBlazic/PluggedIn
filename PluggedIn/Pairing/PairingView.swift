@@ -8,23 +8,29 @@ struct PairingView: View {
     @State private var model: PairingModel
     /// The computer to pair again.
     private let host: Host?
+    /// A Mac to ask right away, without showing the other ways first.
+    private let computer: SharedComputer?
 
-    init(app: AppModel, host: Host? = nil) {
+    init(app: AppModel, host: Host? = nil, adding computer: SharedComputer? = nil) {
         self.host = host
+        self.computer = computer
         _model = State(initialValue: PairingModel(app: app))
     }
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            PairingStart(isPairingAgain: host != nil)
+            PairingStart(host: host)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        SheetAction("Cancel", systemImage: "xmark") { dismiss() }
                     }
                 }
                 .navigationDestination(for: PairingModel.Step.self, destination: page)
         }
         .environment(model)
+        .task {
+            if let computer { model.add(computer) }
+        }
         .interactiveDismissDisabled(model.isWorking)
         .onDisappear(perform: model.cancel)
         .alert(
@@ -48,17 +54,33 @@ struct PairingView: View {
         case .type: AddressPage(host: host)
         case .compare(let host, let fingerprint): ComparePage(host: host, fingerprint: fingerprint)
         case .password(let host, let fingerprints): PasswordPage(host: host, fingerprints: fingerprints)
+        case .approve(let host, let code): ApprovePage(host: host, checkCode: code) { dismiss() }
         case .done(let host): DonePage(host: host) { dismiss() }
         }
     }
 }
 
 private struct PairingStart: View {
-    let isPairingAgain: Bool
+    @Environment(AppModel.self) private var app
+    @Environment(PairingModel.self) private var model
+    let host: Host?
 
     var body: some View {
-        StepPage(Text(isPairingAgain ? "Start on the computer" : "Start on the computer you want to add")) {
-            CodeDrawing().frame(maxWidth: .infinity)
+        StepPage(title) {
+            if found.isEmpty {
+                CodeDrawing().frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(found) { computer in
+                        FoundComputerRow(computer: computer) { model.add(computer) }
+                    }
+                }
+                .disabled(model.isWorking)
+                Text(host == nil ? "Another computer" : "Or with a code")
+                    .textRole(.header)
+                    .foregroundStyle(.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
             VStack(alignment: .leading, spacing: 16) {
                 step(1, "Connect the computer and this iPhone to Tailscale.")
                 step(2, "Run the setup script on the computer.")
@@ -70,6 +92,17 @@ private struct PairingStart: View {
                 .buttonStyle(.wide(.second))
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var title: Text {
+        if host != nil { return Text("Start on the computer") }
+        return Text(found.isEmpty ? "Start on the computer you want to add" : "Add a computer")
+    }
+
+    /// Only the same Mac is offered when one is paired again.
+    private var found: [SharedComputer] {
+        guard let host else { return app.foundComputers }
+        return app.sharedComputers.filter { $0.describes(host) }
     }
 
     private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
@@ -115,7 +148,7 @@ private struct ScanPage: View {
         StepPage(Text("Point your iPhone at the computer")) {
             Group {
                 switch isReady {
-                case true: CodeScanner(found: model.scanned).overlay { CornerMarks().padding(56) }
+                case true: CodeScanner(found: model.scanned).overlay { CornerMarks().padding(32) }
                 case false:
                     ContentUnavailableView(
                         "The camera isn't available",
@@ -126,7 +159,9 @@ private struct ScanPage: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 440)
+            .containerRelativeFrame(.vertical) { height, _ in
+                min(440, max(220, height * 0.65))
+            }
             .background(.quietFill)
             .clipShape(.rect(cornerRadius: 38))
         } actions: {
@@ -152,7 +187,7 @@ private struct CornerMarks: View {
     }
 }
 
-private struct CornerMark: Shape {
+nonisolated private struct CornerMark: Shape {
     func path(in rect: CGRect) -> Path {
         let radius: CGFloat = 18
         let length: CGFloat = 40
@@ -169,6 +204,7 @@ private struct CornerMark: Shape {
 }
 
 private struct AddressPage: View {
+    @Environment(\.verticalBarEdge) private var edge
     @Environment(PairingModel.self) private var model
     @State private var draft: HostDraft
 
@@ -183,17 +219,31 @@ private struct AddressPage: View {
             .disabled(model.isWorking)
             .navigationTitle("Address")
             .navigationBarTitleDisplayMode(.inline)
+            .verticalToolbarItem(placement: .confirmationAction, isPresented: edge != nil) { next }
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    if let host = draft.host { model.check(host) }
-                } label: {
-                    if model.isWorking { ProgressView() } else { Text("Next") }
+                if edge == nil {
+                    next
+                        .buttonStyle(.wide(.main))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .avoidingVerticalFold()
                 }
-                .buttonStyle(.wide(.main))
-                .disabled(draft.host == nil || model.isWorking)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
             }
+    }
+
+    private var next: some View {
+        Button {
+            if let host = draft.host { model.check(host) }
+        } label: {
+            if model.isWorking {
+                ProgressView()
+            } else if edge != nil {
+                Label("Next", systemImage: "arrow.forward")
+            } else {
+                Text("Next")
+            }
+        }
+        .disabled(draft.host == nil || model.isWorking)
     }
 }
 
@@ -274,28 +324,81 @@ private struct PasswordPage: View {
     }
 }
 
+private struct ApprovePage: View {
+    let host: Host
+    let checkCode: String
+    let cancel: () -> Void
+
+    var body: some View {
+        StepPage(Text("Allow this iPhone on \(host.name)")) {
+            Text("Plugged In on the Mac asks you now. Check that it shows the same code.")
+                .textRole(.body)
+                .foregroundStyle(.quietText)
+            Text(verbatim: checkCode)
+                .font(.system(size: 34, weight: .medium, design: .monospaced))
+                .foregroundStyle(.ink)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .background(.quietFill, in: .rect(cornerRadius: 28))
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Waiting for the Mac. iCloud may need a minute.")
+                    .textRole(.status)
+                    .foregroundStyle(.quietText)
+            }
+        } actions: {
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetAction("Cancel", systemImage: "xmark", action: cancel)
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
+    }
+}
+
 private struct DonePage: View {
+    @Environment(\.verticalBarEdge) private var edge
     @Environment(AppModel.self) private var app
     let host: Host
     let close: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Spacer()
-            MachinePicture((app.hosts.first { $0.id == host.id } ?? host).shownMachine)
-                .frame(maxWidth: 330)
-            Text(host.name)
-                .textRole(.computerName)
-                .foregroundStyle(.ink)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text("Ready to use").textRole(.body).foregroundStyle(.quietText)
-            Spacer()
-            Button("Done", action: close).buttonStyle(.wide(.main))
+        ScrollView {
+            VStack(spacing: 8) {
+                MachinePicture((app.hosts.first { $0.id == host.id } ?? host).shownMachine)
+                    .frame(maxWidth: 330)
+                Text(host.name)
+                    .textRole(.computerName)
+                    .foregroundStyle(.ink)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Ready to use").textRole(.body).foregroundStyle(.quietText)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .toolbar {
+            if edge != nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark", action: close)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if edge == nil {
+                Button("Done", action: close)
+                    .buttonStyle(.wide(.main))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+            }
+        }
+        .avoidingVerticalFold()
         .background(.page)
         .navigationBarBackButtonHidden()
     }

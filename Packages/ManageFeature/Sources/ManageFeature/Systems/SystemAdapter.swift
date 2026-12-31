@@ -28,6 +28,13 @@ protocol SystemAdapter: Sendable {
     func wakeCommand(for address: MACAddress) -> RemoteCommand
 
     func thumbnailCommand(for file: RemotePath, pixels: Int) -> RemoteCommand?
+
+    /// `nil` when the system keeps the desktop's clipboard out of reach of SSH, as Windows does.
+    var clipboard: ClipboardCommands? { get }
+}
+
+extension SystemAdapter {
+    var clipboard: ClipboardCommands? { nil }
 }
 
 extension HostPlatform {

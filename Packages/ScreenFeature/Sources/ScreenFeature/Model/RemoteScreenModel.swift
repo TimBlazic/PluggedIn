@@ -39,6 +39,7 @@ final class RemoteScreenModel {
     private(set) var phase = Phase.connecting
     /// The computer's latest clipboard. It stays here until the owner asks for it.
     private(set) var computerClipboard: String?
+    let sharing: ClipboardSharing
     var notice: Notice?
     /// The login form as the owner left it, without the password.
     private(set) var draft: CredentialDraft
@@ -58,7 +59,8 @@ final class RemoteScreenModel {
         credentials: any CredentialStore,
         engines: [any ScreenEngineProviding],
         unlocker: ScreenUnlocker,
-        pasteboard: any TextPasteboard = SystemPasteboard()
+        pasteboard: any TextPasteboard = SystemPasteboard(),
+        defaults: UserDefaults = .standard
     ) {
         self.host = host
         self.unlocker = unlocker
@@ -66,6 +68,7 @@ final class RemoteScreenModel {
         self.credentials = credentials
         self.engines = engines
         self.pasteboard = pasteboard
+        sharing = ClipboardSharing(hostID: host.id, pasteboard: pasteboard, defaults: defaults)
         draft = CredentialDraft(host: host)
     }
 
@@ -182,11 +185,13 @@ final class RemoteScreenModel {
                         self?.input?.add($0)
                     }
                 )
+                sharing.connected(sentToComputer: sharePhoneClipboard())
             }
         case .updated:
             if case .connected(let controls) = phase { controls.onNewContent() }
-        case .clipboard(let text):
+        case .clipboard(let text, let isPrivate):
             computerClipboard = text.isEmpty ? nil : text
+            if sharing.accepts(text, isPrivate: isPrivate) { copyComputerClipboard() }
         case .ended(let error):
             return .failure(error ?? .connectionLost)
         }
@@ -232,12 +237,23 @@ final class RemoteScreenModel {
     func copyComputerClipboard() {
         guard let computerClipboard else { return }
         pasteboard.write(computerClipboard)
+        sharing.noteExchange(of: computerClipboard)
     }
 
     /// Puts the phone's text on the computer's clipboard.
     func sendPhoneClipboard() {
         guard let text = phoneClipboard() else { return }
         input?.add(.clipboard(text))
+        sharing.noteExchange(of: text)
+    }
+
+    /// Sends what was copied on the phone since the last time, if the owner shares the clipboard with this
+    /// computer.
+    @discardableResult
+    func sharePhoneClipboard() -> Bool {
+        guard case .connected = phase, sharing.hasNewPhoneText else { return false }
+        sendPhoneClipboard()
+        return true
     }
 
     /// Types the phone's text, for places that don't allow pasting and for letters a clipboard can't carry.

@@ -13,6 +13,7 @@ struct RemoteScreenModelTests {
     private let credentials = InMemoryCredentialStore()
     private let engines = ScriptedEngines()
     private let pasteboard = MemoryPasteboard()
+    private let defaults = UserDefaults(suiteName: UUID().uuidString)!
 
     // MARK: Connecting
 
@@ -170,6 +171,41 @@ struct RemoteScreenModelTests {
         #expect(pasteboard.text == "computer")
     }
 
+    @Test func sharesTheClipboardOnceTurnedOn() async throws {
+        pasteboard.text = "old"
+        let model = model()
+        model.connect(with: draft(saved: false))
+        try await wait { model.controls != nil }
+        model.sharing.isOn = true
+        #expect(!model.sharePhoneClipboard())
+
+        pasteboard.text = "phone"
+        #expect(model.sharePhoneClipboard())
+        #expect(!model.sharePhoneClipboard())
+        try await wait { engines.made.last?.inputs == [.clipboard("phone")] }
+
+        engines.made.last?.emit(.clipboard("password", isPrivate: true))
+        try await wait { model.computerClipboard == "password" }
+        #expect(pasteboard.text == "phone")
+
+        engines.made.last?.emit(.clipboard("computer"))
+        try await wait { pasteboard.text == "computer" }
+        #expect(!model.sharePhoneClipboard())
+    }
+
+    @Test func textCopiedOnThePhoneWinsWhenConnecting() async throws {
+        let first = model()
+        first.sharing.isOn = true
+        pasteboard.text = "phone"
+
+        let model = model()
+        model.connect(with: draft(saved: false))
+        try await wait { engines.made.last?.inputs == [.clipboard("phone")] }
+        engines.made.last?.emit(.clipboard("what the computer had"))
+        try await wait { model.computerClipboard == "what the computer had" }
+        #expect(pasteboard.text == "phone")
+    }
+
     @Test func explainsAClipboardItCannotSend() async throws {
         let model = model()
         model.connect(with: draft(saved: false))
@@ -202,7 +238,8 @@ struct RemoteScreenModelTests {
             credentials: credentials,
             engines: [engines],
             unlocker: unlocker(connector: connector ?? self.connector),
-            pasteboard: pasteboard
+            pasteboard: pasteboard,
+            defaults: defaults
         )
     }
 
@@ -243,8 +280,10 @@ extension RemoteScreenModel {
 }
 
 private final class MemoryPasteboard: TextPasteboard {
-    var text: String?
+    var text: String? { didSet { changeCount += 1 } }
+    private(set) var changeCount = 1
     private(set) var reads = 0
+    var hasText: Bool { text != nil }
 
     func read() -> String? {
         reads += 1

@@ -20,11 +20,11 @@ struct ProcessesScreen: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if model.all != nil, model.problem == nil {
-                    SearchBar("Search processes", text: $model.search)
-                }
-            }
+            .listSearch(
+                "Search processes",
+                text: $model.search,
+                isAvailable: model.all != nil && model.problem == nil
+            )
             .background(.page)
             .task { await model.refresh() }
             .alert(

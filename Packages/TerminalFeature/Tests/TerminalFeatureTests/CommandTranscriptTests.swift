@@ -27,7 +27,7 @@ private final class ScriptComputer: HostConnecting, HostSession {
         return try await answer(String(mark.output))
     }
 
-    func openShell(size: TerminalSize) async throws -> any ShellChannel {
+    func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel {
         throw HostConnectionError.channelRefused
     }
 }

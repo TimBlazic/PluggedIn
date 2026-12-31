@@ -52,17 +52,18 @@ struct FilesScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(!model.trail.isEmpty)
             .toolbar { toolbar }
+            .moreActions { menu }
             .gesture(EdgeSwipe(isEnabled: !model.trail.isEmpty) { Task { await model.goBack() } })
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    if let transfer = model.transfer {
-                        TransferBar(transfer: transfer, cancel: model.cancelTransfer)
-                    }
-                    if model.folder != nil, model.problem == nil {
-                        SearchBar("Search this folder", text: $model.search)
-                    }
+                if let transfer = model.transfer {
+                    TransferBar(transfer: transfer, cancel: model.cancelTransfer).avoidingVerticalFold()
                 }
             }
+            .listSearch(
+                "Search this folder",
+                text: $model.search,
+                isAvailable: model.folder != nil && model.problem == nil
+            )
             .background(.page)
             .task { await model.start() }
             .onDisappear { model.close() }
@@ -110,13 +111,12 @@ struct FilesScreen: View {
         if !model.trail.isEmpty {
             ToolbarItem(placement: .topBarLeading) { backButton }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItem(placement: .primaryAction) {
             Menu("Upload", systemImage: "square.and.arrow.up") {
                 Button("Photos and Videos", systemImage: "photo") { isChoosingPhotos = true }
                 Button("Files", systemImage: "folder") { isChoosingFiles = true }
             }
             .disabled(model.folder == nil || model.transfer != nil)
-            menu
         }
     }
 
@@ -141,7 +141,7 @@ struct FilesScreen: View {
     }
 
     private var menu: some View {
-        Menu("More", systemImage: "ellipsis") {
+        Group {
             Button("New Folder", systemImage: "folder.badge.plus") {
                 name = ""
                 isNamingFolder = true

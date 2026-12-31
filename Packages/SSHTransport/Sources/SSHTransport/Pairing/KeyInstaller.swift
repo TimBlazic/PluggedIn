@@ -2,16 +2,12 @@ import PluggedInCore
 
 /// Adds this device's public key to the keys a computer accepts. Running it again changes nothing.
 struct KeyInstaller {
-    /// The setup scripts' undo removes the lines whose label starts with this, so don't change it here alone.
-    private static let labelPrefix = "pluggedin-"
-
     private let line: String
-    /// The type and the key without the label, which decide whether the key is already there.
-    private let key: String
+    private let pattern: String
 
     init(publicKey: DevicePublicKey, deviceName: String) {
-        line = publicKey.authorizedKeysLine(label: Self.labelPrefix + deviceName.prefix(64))
-        key = line.split(separator: " ").prefix(2).joined(separator: " ")
+        line = publicKey.authorizedKeysLine(deviceName: deviceName)
+        pattern = publicKey.authorizedKeyPattern
     }
 
     func install(over session: SSHHostSession) async throws {
@@ -35,20 +31,21 @@ struct KeyInstaller {
         set -eu
         umask 077
         line=\(ShellQuoting.posix(line))
-        key=\(ShellQuoting.posix(key))
+        pattern=\(ShellQuoting.posix(pattern))
         folder="$HOME/.ssh"
         file="$folder/authorized_keys"
         [ -d "$folder" ] || mkdir "$folder"
         [ -e "$file" ] || : >> "$file"
         chmod u+rwx,go-w "$folder"
         chmod u+rw,go-w "$file"
-        if ! grep -q -e "^$key " -e "^$key\\$" "$file"; then
+        LC_ALL=C grep -Eq "$pattern" "$file" || {
+            [ "$?" -eq 1 ] || exit 1
             if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then
                 line="
         $line"
             fi
             printf '%s\\n' "$line" >> "$file"
-        fi
+        }
         if command -v restorecon > /dev/null 2>&1; then
             restorecon -F "$folder" "$file" > /dev/null 2>&1 || :
         fi
@@ -63,7 +60,7 @@ struct KeyInstaller {
         """
         $ErrorActionPreference='Stop'
         $line=\(ShellQuoting.powerShell(line))
-        $key=\(ShellQuoting.powerShell(key))
+        $pattern=\(ShellQuoting.powerShell(pattern))
         $ssh="$env:ProgramData\\ssh"
         $shared=[bool]((whoami.exe /groups) -match 'S-1-5-32-544\\b')
         if($shared -and (Test-Path "$ssh\\sshd_config")){
@@ -84,7 +81,7 @@ struct KeyInstaller {
         $old=[byte[]]@()
         if([IO.File]::Exists($file)){$old=[IO.File]::ReadAllBytes($file)}
         $text=[Text.Encoding]::ASCII.GetString($old)
-        if(-not [regex]::IsMatch($text,'(?m)^'+[regex]::Escape($key)+'(\\s|$)')){
+        if(-not ($text.Split([char]10) -cmatch $pattern)){
         $new="$line`n"
         if($old.Length -and $old[-1] -ne 10){$new="`n$new"}
         $bytes=[Text.Encoding]::ASCII.GetBytes($new)

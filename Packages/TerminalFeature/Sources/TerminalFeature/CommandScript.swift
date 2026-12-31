@@ -21,7 +21,7 @@ struct CommandScript {
         case .windows:
             command = .script(powerShell)
         }
-        command.timeout = .seconds(120)
+        command.timeout = .seconds(60 * 60)
         command.maximumOutputBytes = 1024 * 1024
         return command
     }

@@ -43,6 +43,7 @@ public struct RemoteScreen: View {
             .onChange(of: scenePhase) { old, new in
                 if new == .background { model.wentToBackground() }
                 if new != .background, old == .background { model.returnedToForeground() }
+                if new == .active { model.sharePhoneClipboard() }
             }
             .alert(
                 "Screen sharing",

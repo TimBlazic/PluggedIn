@@ -7,9 +7,12 @@ import UIKit
 struct ScreenCanvas: UIViewRepresentable {
     let model: ScreenControls
     var isKeyboardShown: Bool
+    let rotation: ScreenRotation
 
     func makeUIView(context: Context) -> ScreenCanvasView {
-        ScreenCanvasView(controls: model)
+        let canvas = ScreenCanvasView(controls: model)
+        rotation.canvas = canvas
+        return canvas
     }
 
     func updateUIView(_ view: ScreenCanvasView, context: Context) {
@@ -21,13 +24,36 @@ struct ScreenCanvas: UIViewRepresentable {
     }
 }
 
+/// Rotation requests belong to the window showing this connection.
+@MainActor
+final class ScreenRotation {
+    weak var canvas: ScreenCanvasView?
+    private var requestedLandscape = false
+
+    func turnSideways() {
+        requestedLandscape = true
+        canvas?.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+    }
+
+    func turnUpright() {
+        requestedLandscape = false
+        canvas?.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+    }
+
+    func restoreIfNeeded() {
+        if requestedLandscape { turnUpright() }
+    }
+}
+
 final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizerDelegate {
     private let controls: ScreenControls
     private var pointer: PointerInput { controls.pointer }
     private var keyboard: KeyboardInput { controls.keyboard }
 
-    /// Covers the empty space below the picture, which the picture's own layer can only leave black.
+    /// Covers any part of a zoomed picture that extends onto the trackpad.
     private let trackpad = UIView()
+    private let hint = UILabel()
+    private var panels = ScreenPanels(size: .zero, fold: nil)
     private let marker = UIImageView(image: UIImage(systemName: "cursorarrow"))
     private let drag = UIPanGestureRecognizer()
     private let twoFingerPan = UIPanGestureRecognizer()
@@ -47,6 +73,7 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
     var isKeyboardShown = false {
         didSet {
             guard isKeyboardShown != oldValue else { return }
+            setNeedsUpdateProperties()
             reloadInputViews()
             becomeFirstResponder()
         }
@@ -59,7 +86,13 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
 
         trackpad.backgroundColor = UIColor(Color.page)
         trackpad.isUserInteractionEnabled = false
-        addSubview(trackpad)
+        hint.text = "Slide here to move the pointer"
+        hint.textColor = UIColor(Color.quietText)
+        hint.font = .preferredFont(forTextStyle: .subheadline)
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
+        trackpad.addSubview(hint)
 
         marker.tintColor = .white
         marker.layer.shadowColor = UIColor.black.cgColor
@@ -68,6 +101,7 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         marker.layer.shadowOffset = .zero
         marker.layer.anchorPoint = .zero
         addSubview(marker)
+        addSubview(trackpad)
         addGestures()
 
         isAccessibilityElement = true
@@ -81,20 +115,26 @@ final class ScreenCanvasView: ScreenDisplayView, UIKeyInput, UIGestureRecognizer
         picture = pointer.viewport.picture
         marker.isHidden = pointer.mode == .touch
         marker.layer.position = pointer.marker
-        trackpad.isHidden = !pointer.viewport.alignsToTop
-        trackpad.frame = CGRect(
-            x: 0,
-            y: picture.maxY,
-            width: bounds.width,
-            height: max(bounds.height - picture.maxY, 0)
-        )
+        let pad = panels.trackpad(below: picture, alignsToTop: pointer.viewport.alignsToTop)
+        trackpad.frame = pad
+        let available = trackpad.bounds.insetBy(dx: 16, dy: 16)
+        hint.isHidden =
+            isKeyboardShown || pointer.hasUsedTrackpad || available.isEmpty
+            || hint.sizeThatFits(available.size).height > available.height
+        if !hint.isHidden { hint.frame = available }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if pointer.viewport.viewSize != bounds.size { pointer.viewport.viewSize = bounds.size }
-        let isUpright = traitCollection.verticalSizeClass != .compact
-        if pointer.viewport.alignsToTop != isUpright { pointer.viewport.alignsToTop = isUpright }
+        var fold: CGRect?
+        #if compiler(>=6.4)
+            if #available(iOS 27.1, *) { fold = reservedRegions(kind: .division).first?.frame }
+        #endif
+        panels = ScreenPanels(size: bounds.size, fold: fold)
+        let atTop = panels.display == bounds.size && traitCollection.verticalSizeClass != .compact
+        if pointer.viewport.viewSize != panels.display { pointer.viewport.viewSize = panels.display }
+        if pointer.viewport.alignsToTop != atTop { pointer.viewport.alignsToTop = atTop }
+        setNeedsUpdateProperties()
     }
 
     override func didMoveToWindow() {

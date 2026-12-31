@@ -23,8 +23,9 @@ public enum ScreenEvent: Sendable {
     case resized(ScreenFrame)
     /// New content in part of the picture.
     case updated(ScreenFrame, changed: [ScreenRect])
-    /// The computer's clipboard now holds this text.
-    case clipboard(String)
+    /// The computer's clipboard now holds this text. It is private when the program that copied it said so,
+    /// as password managers do.
+    case clipboard(String, isPrivate: Bool = false)
     /// The connection is over. `nil` means it was closed on purpose.
     case ended(ScreenError?)
 }

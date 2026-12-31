@@ -13,8 +13,10 @@ public struct PairingCode: Hashable, Sendable {
         self.fingerprints = fingerprints
     }
 
-    /// Reads a scanned code. The resulting host gets a new ``Host/id``.
-    public init(scanned text: String) throws(PairingCodeError) {
+    /// Reads a scanned code.
+    ///
+    /// - Parameter id: The resulting host's ``Host/id``. A QR code names none, so it gets a new one.
+    public init(scanned text: String, id: Host.ID = Host.ID()) throws(PairingCodeError) {
         guard text.utf8.count <= 2048, let components = URLComponents(string: text),
             components.scheme == Self.scheme, components.host == "pair"
         else { throw .notAPairingCode }
@@ -68,6 +70,7 @@ public struct PairingCode: Hashable, Sendable {
 
         self.init(
             host: Host(
+                id: id,
                 name: name,
                 address: address,
                 port: port,
@@ -78,6 +81,39 @@ public struct PairingCode: Hashable, Sendable {
             ),
             fingerprints: fingerprints
         )
+    }
+
+    /// The code as text, which ``init(scanned:id:)`` reads.
+    public var text: String {
+        var fields = [
+            ("v", String(Self.version)),
+            ("name", host.name),
+            ("addr", host.address.description),
+            ("user", host.username),
+            ("os", host.platform.rawValue),
+        ]
+        if host.port != .ssh { fields.append(("port", host.port.description)) }
+        switch host.screen {
+        case .vnc(let port): fields.append(("screen", "vnc:\(port)"))
+        case .rdp(let port): fields.append(("screen", "rdp:\(port)"))
+        case nil: break
+        }
+        if let wake = host.wake { fields.append(("mac", wake.macAddress.description)) }
+        fields += fingerprints.map(\.description).sorted().map { ("fp", $0) }
+        let query = fields.map { "\($0)=\(Self.percentEncoded($1))" }.joined(separator: "&")
+        return "\(Self.scheme)://pair?\(query)"
+    }
+
+    private static func percentEncoded(_ text: String) -> String {
+        text.utf8.map { byte in
+            switch byte {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+                UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "-"), UInt8(ascii: "."),
+                UInt8(ascii: "_"), UInt8(ascii: "~"):
+                String(UnicodeScalar(byte))
+            default: String(format: "%%%02X", byte)
+            }
+        }.joined()
     }
 
     private static func port(_ text: String) -> NetworkPort? {

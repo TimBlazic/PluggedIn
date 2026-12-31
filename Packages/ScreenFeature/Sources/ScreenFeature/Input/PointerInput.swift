@@ -65,7 +65,8 @@ final class PointerInput {
     func fingerLanded(at place: CGPoint) {
         scrolling.stop()
         guard !isPressing else { return }
-        let reach = viewport.picture.insetBy(dx: -Self.edgeTolerance, dy: -Self.edgeTolerance)
+        let visible = viewport.picture.intersection(CGRect(origin: .zero, size: viewport.viewSize))
+        let reach = visible.insetBy(dx: -Self.edgeTolerance, dy: -Self.edgeTolerance)
         let mode: PointerMode = isTrackpadOnly || !reach.contains(place) ? .trackpad : .touch
         if self.mode != mode { self.mode = mode }
         if mode == .trackpad, !hasUsedTrackpad { hasUsedTrackpad = true }

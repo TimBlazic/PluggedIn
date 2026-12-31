@@ -51,6 +51,34 @@ extension View {
     }
 }
 
+extension View {
+    /// Let the system expand search from the side when the toolbar is vertical.
+    public func listSearch(_ prompt: String, text: Binding<String>, isAvailable: Bool) -> some View {
+        modifier(ListSearch(prompt: prompt, text: text, isAvailable: isAvailable))
+    }
+}
+
+private struct ListSearch: ViewModifier {
+    @Environment(\.verticalBarEdge) private var edge
+    let prompt: String
+    @Binding var text: String
+    let isAvailable: Bool
+
+    func body(content: Content) -> some View {
+        if edge != nil && isAvailable {
+            content
+                .searchable(text: $text, placement: .toolbar, prompt: Text(prompt))
+                #if os(iOS)
+                    .searchToolbarBehavior(.minimize)
+                #endif
+        } else {
+            content.safeAreaInset(edge: .bottom) {
+                if isAvailable { SearchBar(prompt, text: $text) }
+            }
+        }
+    }
+}
+
 /// Searches a list from the bottom of the screen.
 public struct SearchBar: View {
     @Binding private var text: String
@@ -67,7 +95,9 @@ public struct SearchBar: View {
                 Button("Clear", systemImage: "xmark") { text = "" }.buttonStyle(.round(44))
             }
         }
-        .textInputAutocapitalization(.never)
+        #if os(iOS)
+            .textInputAutocapitalization(.never)
+        #endif
         .autocorrectionDisabled()
         .submitLabel(.search)
     }
@@ -110,5 +140,6 @@ public struct BottomBar<Accessory: View>: View {
         .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.08), radius: 17, y: 10)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+        .avoidingVerticalFold()
     }
 }

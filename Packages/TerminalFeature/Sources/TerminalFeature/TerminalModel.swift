@@ -28,6 +28,12 @@ final class TerminalModel {
     let host: Host
     private(set) var phase = Phase.connecting
     private(set) var modifiers = StickyModifiers()
+    /// Where the shell goes on without this connection. `nil` when it ends with the connection.
+    private(set) var kept: KeptTerminal?
+    /// Whether the shell should outlive the connection, on computers that can do that.
+    var keepsRunning: Bool {
+        didSet { if keepsRunning != oldValue { startOver() } }
+    }
     /// Text the computer asked to put on the clipboard, until the owner decides.
     private(set) var clipboardRequest: ClipboardRequest?
     var linkRequest: LinkRequest?
@@ -53,11 +59,13 @@ final class TerminalModel {
     init(
         host: Host,
         connector: any HostConnecting,
+        keepsRunning: Bool = true,
         sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
         now: @escaping Now = { .now }
     ) {
         self.host = host
         self.connector = connector
+        self.keepsRunning = keepsRunning
         self.sleep = sleep
         self.now = now
     }
@@ -100,6 +108,18 @@ final class TerminalModel {
         guard isStopped else { return }
         isStopped = false
         reconnect()
+    }
+
+    private func startOver() {
+        guard size != nil, !isStopped else { return }
+        stop()
+        resume()
+    }
+
+    /// Ends the kept terminal and everything that runs in it.
+    func end() async {
+        guard let kept, let session = try? await connector.connect(to: host) else { return }
+        _ = try? await session.run(kept.endCommand)
     }
 
     func appDidEnterBackground() {
@@ -167,14 +187,16 @@ final class TerminalModel {
     private func useOneShell(_ generation: Int) async -> Phase {
         do {
             let session = try await connector.connect(to: host)
+            let kept = keepsRunning ? try await KeptTerminal.find(on: host, over: session) : nil
             try Task.checkCancellation()
             guard let size else { throw CancellationError() }
-            let shell = try await session.openShell(size: size)
+            let shell = try await session.openShell(size: size, running: kept?.attachCommand)
             // Leaving the screen while the shell was opening must not leave it running.
             guard generation == self.generation else {
                 await Self.close(shell)
                 throw CancellationError()
             }
+            self.kept = kept
             return await use(shell, openedWith: size, generation)
         } catch {
             let problem = TerminalProblem(error)

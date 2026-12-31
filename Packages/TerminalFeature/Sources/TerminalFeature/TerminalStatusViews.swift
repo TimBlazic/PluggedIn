@@ -6,6 +6,7 @@ import SwiftUI
 struct TerminalStatusBar: View {
     let hostName: String
     let phase: TerminalModel.Phase
+    let isKept: Bool
     let reconnect: () -> Void
 
     var body: some View {
@@ -26,7 +27,8 @@ struct TerminalStatusBar: View {
             bar {
                 VStack(alignment: .leading) {
                     Text(problem.title(for: hostName)).bold()
-                    Text(problem.message).font(.footnote).foregroundStyle(.secondary)
+                    Text(isKept ? "What you started keeps running on \(hostName)." : problem.message)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Reconnect", action: reconnect)
