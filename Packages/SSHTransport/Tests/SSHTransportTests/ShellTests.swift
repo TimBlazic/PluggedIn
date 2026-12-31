@@ -21,6 +21,18 @@ struct ShellTests {
         #expect(try await output.next() == nil)
     }
 
+    @Test func runsACommandInTheTerminal() async throws {
+        let phone = try await PairedPhone(
+            TestSSHServer.Behavior(exec: { command, _ in ExecReply(output: Data(command.utf8)) })
+        )
+        defer { phone.server.stop() }
+        let shell = try await phone.connect().openShell(size: size, running: .program("top"))
+        var output = Data()
+        for try await chunk in shell.output { output += chunk }
+        #expect(String(decoding: output, as: UTF8.self) == "'top'")
+        #expect(phone.server.events.contains("pty xterm-256color 80x24"))
+    }
+
     @Test func deliversEverythingInOrder() async throws {
         let phone = try await PairedPhone()
         defer { phone.server.stop() }

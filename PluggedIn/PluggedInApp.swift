@@ -1,5 +1,6 @@
 import SecureStore
 import SwiftUI
+import UserNotifications
 
 @main
 struct PluggedInApp: App {
@@ -8,11 +9,15 @@ struct PluggedInApp: App {
     @State private var lock: AppLock
     @State private var privacyCover: PrivacyCover
     @State private var hasOpened = false
+    private let noticeTaps: NoticeTaps
 
     init() {
         let dependencies = AppDependencies.forLaunch()
         let lock = AppLock(owner: dependencies.owner)
-        _model = State(initialValue: AppModel(dependencies: dependencies))
+        let model = AppModel(dependencies: dependencies)
+        _model = State(initialValue: model)
+        noticeTaps = NoticeTaps { model.tappedComputer = $0 }
+        UNUserNotificationCenter.current().delegate = noticeTaps
         _lock = State(initialValue: lock)
         _privacyCover = State(initialValue: PrivacyCover(lock: lock))
     }
@@ -35,6 +40,7 @@ struct PluggedInApp: App {
     }
 
     private func updateCover() {
+        model.watcher.isAppReady = scenePhase == .active && lock.state == .unlocked
         if !hasOpened {
             // There is nothing to hide yet, and the splash asks to unlock by itself.
             privacyCover.hide()

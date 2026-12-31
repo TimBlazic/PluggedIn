@@ -53,7 +53,9 @@ private struct FileConnector: HostConnecting {
     struct Session: HostSession {
         let files: any RemoteFileSystem
         func run(_ command: RemoteCommand) async throws -> CommandResult { throw NotAvailableError() }
-        func openShell(size: TerminalSize) async throws -> any ShellChannel { throw NotAvailableError() }
+        func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel {
+            throw NotAvailableError()
+        }
         func openTunnel(to port: NetworkPort) async throws -> any Tunnel { throw NotAvailableError() }
         func openFiles() async throws -> any RemoteFileSystem { files }
         func waitUntilClosed() async {}

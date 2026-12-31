@@ -1,10 +1,14 @@
 import Foundation
 import Observation
 import PluggedInCore
+import TerminalFeature
 
 @Observable
 final class AppModel {
     let dependencies: AppDependencies
+    let watcher: WorkWatcher
+    /// The computer whose notification the owner tapped, until its terminal is open.
+    var tappedComputer: Host.ID?
     private(set) var hosts: [Host] = []
     /// The owner's Macs, as they last described themselves in iCloud Keychain.
     private(set) var sharedComputers: [SharedComputer] = []
@@ -15,6 +19,7 @@ final class AppModel {
 
     init(dependencies: AppDependencies, defaults: UserDefaults = .standard) {
         self.dependencies = dependencies
+        watcher = WorkWatcher(connector: dependencies.sessions)
         self.defaults = defaults
         let hidden = defaults.stringArray(forKey: Self.hiddenKey) ?? []
         hiddenComputers = Set(hidden.compactMap(UUID.init))
@@ -81,6 +86,7 @@ final class AppModel {
     /// Forgets the computer's identity, passwords and commands first. If that fails the computer stays in the list, so
     /// nothing secret is left behind unseen.
     func delete(_ host: Host) async throws {
+        watcher.stopWatching(host)
         await dependencies.sessions.disconnect(host.id)
         try await dependencies.trust.removePins(for: host.id)
         try await dependencies.credentials.removeCredentials(for: host.id)

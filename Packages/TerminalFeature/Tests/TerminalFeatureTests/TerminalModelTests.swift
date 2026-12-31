@@ -321,7 +321,7 @@ private final class SlowSession: HostSession {
 
     func finishOpening() { waiting.withLock { $0.take() }?.resume() }
 
-    func openShell(size: TerminalSize) async throws -> any ShellChannel {
+    func openShell(size: TerminalSize, running command: RemoteCommand?) async throws -> any ShellChannel {
         await withCheckedContinuation { continuation in waiting.withLock { $0 = continuation } }
         return shell
     }
