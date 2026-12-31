@@ -92,7 +92,9 @@ final class PairingModel {
                 ?? app.hosts.first(where: { $0.hasSameLogin(as: host) })
         else { return host }
         var wake = host.wake ?? known.wake
-        wake?.helper = known.wake?.helper
+        wake?.helper = known.lastWakeHelper
+        var shared = host.shared ?? known.shared
+        if wake == nil { shared?.wakeHelper = known.lastWakeHelper }
         return Host(
             id: known.id,
             name: known.name,
@@ -104,7 +106,7 @@ final class PairingModel {
             chosenMachine: known.chosenMachine,
             screen: host.screen ?? known.screen,
             wake: wake,
-            shared: host.shared ?? known.shared
+            shared: shared
         )
     }
 
