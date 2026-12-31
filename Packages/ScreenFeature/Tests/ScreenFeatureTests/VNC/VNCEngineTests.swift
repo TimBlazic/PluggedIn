@@ -352,7 +352,7 @@ struct VNCEngineTests {
             try await peer.waitForClient()
         }
         var events = engine.events.makeAsyncIterator()
-        guard case .clipboard(let text) = await events.next() else { throw Unexpected() }
+        guard case .clipboard(let text, _) = await events.next() else { throw Unexpected() }
         #expect(text == "café")
         await engine.send(.clipboard("né€d"))
         let message = await received.wait(for: 1)[0]
@@ -377,24 +377,43 @@ struct VNCEngineTests {
             try await peer.waitForClient()
         }
         var events = engine.events.makeAsyncIterator()
-        guard case .clipboard(let text) = await events.next() else { throw Unexpected() }
+        guard case .clipboard(let text, _) = await events.next() else { throw Unexpected() }
         #expect(text == "čšž 👍")
         await engine.send(.clipboard("đ"))
         let message = await received.wait(for: 1)[0]
         #expect(
-            try MacPasteboard.text(in: Array(message.dropFirst(16)), archiveSize: Int(message[11])) == "đ"
+            try MacPasteboard.content(in: Array(message.dropFirst(16)), archiveSize: Int(message[11]))?.text
+                == "đ"
         )
         await engine.stop()
         await server.close()
     }
 
+    @Test func noticesAPasswordOnAMacClipboard() throws {
+        func field(_ text: String) -> [UInt8] {
+            RFBMessage.uint32(UInt32(text.utf8.count)) + Array(text.utf8)
+        }
+        let archive =
+            RFBMessage.uint32(2)
+            + field("public.utf8-plain-text") + RFBMessage.uint32(0) + RFBMessage.uint32(0) + field("secret")
+            + field("org.nspasteboard.ConcealedType") + RFBMessage.uint32(0) + RFBMessage.uint32(0)
+            + field("")
+        let packed = try #require(ZlibDeflater.flushedStream(archive))
+        #expect(
+            try MacPasteboard.content(in: packed, archiveSize: archive.count)
+                == MacPasteboard.Content(text: "secret", isPrivate: true)
+        )
+    }
+
     @Test func refusesHostileMacClipboards() throws {
         let hugeCount = try #require(ZlibDeflater.flushedStream([255, 255, 255, 255]))
-        #expect(throws: RFBError.malformed) { try MacPasteboard.text(in: hugeCount, archiveSize: 4) }
+        #expect(throws: RFBError.malformed) { try MacPasteboard.content(in: hugeCount, archiveSize: 4) }
         let hugeField = try #require(ZlibDeflater.flushedStream([0, 0, 0, 1, 255, 255, 255, 255]))
-        #expect(throws: RFBError.malformed) { try MacPasteboard.text(in: hugeField, archiveSize: 8) }
-        #expect(throws: RFBError.malformed) { try MacPasteboard.text(in: hugeField, archiveSize: 4_000_000) }
-        #expect(try MacPasteboard.text(in: [], archiveSize: 0) == nil)
+        #expect(throws: RFBError.malformed) { try MacPasteboard.content(in: hugeField, archiveSize: 8) }
+        #expect(throws: RFBError.malformed) {
+            try MacPasteboard.content(in: hugeField, archiveSize: 4_000_000)
+        }
+        #expect(try MacPasteboard.content(in: [], archiveSize: 0) == nil)
     }
 
     // MARK: Ending

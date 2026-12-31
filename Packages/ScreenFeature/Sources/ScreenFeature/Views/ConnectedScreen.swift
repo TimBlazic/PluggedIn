@@ -5,6 +5,7 @@ import SwiftUI
 struct ConnectedScreen: View {
     let model: RemoteScreenModel
     @Bindable var pointer: PointerInput
+    @Bindable var sharing: ClipboardSharing
     let controls: ScreenControls
 
     @Environment(\.verticalBarEdge) private var barEdge
@@ -19,6 +20,7 @@ struct ConnectedScreen: View {
         self.model = model
         self.controls = controls
         pointer = controls.pointer
+        sharing = model.sharing
     }
 
     private var customSideBar: Bool { height == .compact && barEdge == nil }
@@ -64,6 +66,9 @@ struct ConnectedScreen: View {
             }
             .moreActions { menu }
             .sheet(isPresented: $isHelpShown) { GestureHelp(desktop: controls.desktop) }
+            .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+                model.sharePhoneClipboard()
+            }
             .onDisappear { rotation.restoreIfNeeded() }
     }
 
@@ -153,6 +158,10 @@ struct ConnectedScreen: View {
         }
         .disabled(pointer.viewport.zoom == 1)
         Section("Clipboard") {
+            Toggle(isOn: $sharing.isOn) {
+                Text("Share automatically")
+                Text("Both ways while this screen is open")
+            }
             Button("Copy from computer", systemImage: "arrow.down.doc") { model.copyComputerClipboard() }
                 .disabled(model.computerClipboard == nil)
             Button("Send to computer", systemImage: "arrow.up.doc") { model.sendPhoneClipboard() }
