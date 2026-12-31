@@ -66,7 +66,11 @@ struct HomeView: View {
             .sheet(item: $adding) { PairingView(app: app, adding: $0.computer) }
         }
         .tint(.ink)
-        .task { await load() }
+        .task {
+            await load()
+            openTappedComputer()
+        }
+        .onChange(of: app.tappedComputer) { openTappedComputer() }
         .task(id: watched) {
             // Reading a computer uses the key, so while the app is locked it would ask for Face ID.
             if watched != nil { await home.watch() }
@@ -243,11 +247,18 @@ struct HomeView: View {
             }
         case .terminal(let id):
             if let host = app.hosts.first(where: { $0.id == id }) {
-                TerminalScreen(host: host, connector: app.dependencies.sessions)
+                TerminalScreen(host: host, connector: app.dependencies.sessions, watcher: app.watcher)
             }
         case .licenses:
             LicensesView()
         }
+    }
+
+    private func openTappedComputer() {
+        guard let id = app.tappedComputer, app.hosts.contains(where: { $0.id == id }) else { return }
+        app.tappedComputer = nil
+        guard path.last != .terminal(id) else { return }
+        path = [.computer(id), .terminal(id)]
     }
 
     private func load() async {
