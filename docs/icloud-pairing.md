@@ -46,9 +46,10 @@ Apps leave out entries they can't read, such as those from a newer version. No e
 
 ## Changes later
 
-- **A new address, port, screen sharing port or network card** reaches the iPhone by itself. It replaces only what changed on the Mac, so the owner's own edits stay.
+- **A new address, port, screen sharing port or network card** reaches the iPhone by itself. It replaces only what changed on the Mac, so the owner's own edits stay. This also works for a Mac that was in the list before it was paired through iCloud.
+- **On battery power** a Mac may stop offering to be woken. The iPhone remembers which computer wakes it until the Mac offers it again.
 - **A new host key** doesn't. The app refuses to connect until the owner pairs again.
-- **"Remove" on the Mac** deletes the line the Mac app added for that iPhone. A key that was there already, from a QR code, stays, and the app says so.
+- **"Remove" on the Mac** deletes the line the Mac app added for that iPhone. Any other line with the same key stays, such as one from a QR code or one with options like `restrict`, and the app says so.
 - **Turning off "Show this Mac on your iPhones"** deletes the Mac's entry. iPhones that are already allowed keep working.
 - **Deleting a Mac on the iPhone** leaves its key on the Mac. The iPhone can add it again without a new question, until it is removed on the Mac.
 
