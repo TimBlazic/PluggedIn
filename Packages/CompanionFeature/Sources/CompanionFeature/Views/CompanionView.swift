@@ -64,7 +64,7 @@ public struct CompanionView: View {
         } message: { phone in
             Text(
                 phone.wasPairedBefore
-                    ? "It disappears from this list but can still connect, because it was also paired with a QR code. To stop that, run the setup script with --undo."
+                    ? "It disappears from this list but can still connect, because Plugged In didn't add its key. To stop that, delete the key's line from .ssh/authorized_keys in your home folder."
                     : "It can't connect to this Mac anymore. A connection that is open now stays open until it ends."
             )
         }
@@ -300,6 +300,7 @@ extension CompanionModel.Problem {
         case .requestGone: "The iPhone stopped asking"
         case .keyNotSaved: "The iPhone couldn't be allowed"
         case .keyNotRemoved: "The iPhone couldn't be removed"
+        case .keyStillThere: "The iPhone can still connect"
         case .notSaved: "The change couldn't be saved"
         case .stateUnreadable: "The settings can't be read"
         }
@@ -313,6 +314,8 @@ extension CompanionModel.Problem {
         case .keyNotSaved: "Check that you can change the file .ssh/authorized_keys in your home folder."
         case .keyNotRemoved:
             "It can still connect. Check that you can change the file .ssh/authorized_keys in your home folder."
+        case .keyStillThere:
+            "Its key is also on a line that Plugged In didn't add. To stop it, delete that line from .ssh/authorized_keys in your home folder."
         case .notSaved: "Try again."
         case .stateUnreadable:
             "No iPhone can be added. The file is companion.json in Library/Application Support/Plugged In."

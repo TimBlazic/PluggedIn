@@ -12,6 +12,8 @@ public final class CompanionModel {
         case requestGone
         case keyNotSaved
         case keyNotRemoved
+        /// Another line has the same key, for example one the owner added options to.
+        case keyStillThere
         case notSaved
         case stateUnreadable
     }
@@ -115,7 +117,24 @@ public final class CompanionModel {
     public func remove(_ phone: AllowedPhone) async {
         await answer {
             if let line = phone.addedLine {
-                do { try self.keys.remove(line) } catch { throw Problem.keyNotRemoved }
+                let isStillThere: Bool
+                do {
+                    try self.keys.remove(line)
+                    isStillThere = try phone.key.map(self.keys.contains) ?? false
+                } catch {
+                    throw Problem.keyNotRemoved
+                }
+                if isStillThere {
+                    // What is left isn't this app's line, so the phone stays in the list like one that was
+                    // paired before.
+                    try self.change { state in
+                        guard let index = state.phones.firstIndex(where: { $0.id == phone.id }) else {
+                            return
+                        }
+                        state.phones[index].addedLine = nil
+                    }
+                    throw Problem.keyStillThere
+                }
             }
             try self.change { $0.phones.removeAll { $0.id == phone.id } }
         }
