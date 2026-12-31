@@ -81,16 +81,17 @@ struct TerminalJob: Equatable, Sendable {
     }
 
     /// The shell takes over for a moment between the parts of `a && b`, so it has to be idle twice in a row.
+    /// An agent that has been quiet for a while waits for its owner, who gets some time to answer it first.
     /// The script ends by itself when the phone is gone.
     private func waiting(in kept: KeptTerminal) -> String {
         let checkingSilence = """
-            silence=$(($(date +%s) - $(stat -c %Y "$tty" 2>/dev/null || stat -f %m "$tty")))
-            if [ "$silence" -lt 10 ]; then worked=1
-            elif [ "$silence" -ge 25 ] && [ -n "$worked" ]; then echo waiting; exit; fi
+            time=$(date +%s)
+            silence=$((time - $(stat -c %Y "$tty" 2>/dev/null || stat -f %m "$tty")))
+            if [ "$silence" -ge 25 ] && [ $((time - began)) -ge 20 ]; then echo waiting; exit; fi
             """
         return Self.start(in: kept) + """
             tty=/dev/$(field tty "${shell:-0}")
-            worked=
+            began=$(date +%s)
             idle=0
             while [ "$idle" -lt 2 ]; do
                 sleep 2
