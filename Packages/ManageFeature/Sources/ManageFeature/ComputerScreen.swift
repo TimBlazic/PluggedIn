@@ -18,6 +18,7 @@ public struct ComputerScreen: View {
     @State private var power: PowerModel
     @State private var wake: WakeModel
     @State private var runs: CommandsModel
+    @State private var clipboard: ClipboardModel
     @State private var attempt = 0
     @State private var isShowingPower = false
     @State private var command = ""
@@ -54,6 +55,7 @@ public struct ComputerScreen: View {
         self.openTerminal = openTerminal
         _health = State(initialValue: HealthModel(runner: runner))
         _power = State(initialValue: PowerModel(runner: runner))
+        _clipboard = State(initialValue: ClipboardModel(runner: runner))
         _runs = State(initialValue: CommandsModel(runner: runner, store: commands))
         _wake = State(
             initialValue: WakeModel(
@@ -99,6 +101,7 @@ public struct ComputerScreen: View {
         .sheet(isPresented: $isShowingPower) { PowerSheet(model: power) }
         .commandOutput(of: runs)
         .alert($wake.notice)
+        .alert($clipboard.notice)
         .task(id: Watch(isActive: scenePhase == .active, attempt: attempt)) {
             guard scenePhase == .active else { return }
             await health.watch()
@@ -189,6 +192,7 @@ public struct ComputerScreen: View {
                 } label: {
                     ValueRow("Saved commands", opensMore: true)
                 }
+                if clipboard.isAvailable { ClipboardRow(model: clipboard) }
             }
             .buttonStyle(.plain)
         }

@@ -29,6 +29,8 @@ actor RFBSession {
     private var isFrameNew = true
     private var isReadingUpdate = false
     private var needsWholePicture = false
+    /// What the list of types said, which arrives before the content.
+    private var isMacClipboardPrivate = false
     private var updates = 0
 
     /// - Parameter reminderInterval: How long to wait for a change before asking for it again.
@@ -307,13 +309,14 @@ actor RFBSession {
         let packedLength = Int(try await reader.uint32())
         guard let packed = try await readBounded(packedLength),
             archiveSize <= 4 * Self.maximumClipboardLength,
-            let text = try MacPasteboard.text(in: packed, archiveSize: archiveSize)
+            let content = try MacPasteboard.content(in: packed, archiveSize: archiveSize)
         else { return }
         if hasTypesOnly {
+            isMacClipboardPrivate = content.isPrivate
             // Fetching only now keeps a copied picture from crossing the network for nothing.
             try await connection.send(MacPasteboard.fetch(typesOnly: false))
-        } else if text.utf8.count <= Self.maximumClipboardLength {
-            report(.clipboard(text))
+        } else if content.text.utf8.count <= Self.maximumClipboardLength {
+            report(.clipboard(content.text, isPrivate: content.isPrivate || isMacClipboardPrivate))
         }
     }
 

@@ -49,7 +49,7 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Gestures you know:** scroll with two fingers, pinch to zoom, and swipe with three fingers to change desktops or open Mission Control.
 - **One tap** for Spotlight, Mission Control, the next desktop and switching apps. Windows and Linux get their own versions, such as the Start menu and Task View.
 - **A full keyboard** with esc, ctrl, opt, cmd, tab, arrows and function keys, and shortcuts such as Ctrl+Alt+Delete.
-- **Shared clipboard:** copy text from the computer or send it there.
+- **Shared clipboard:** copy text from the computer or send it there. Turn on **Share automatically** for a computer, and what you copy moves both ways while its screen is open.
 - **Turn it sideways** for a larger picture.
 
 <table align="center">
@@ -113,6 +113,7 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Processes:** search, sort and quit what is slowing it down.
 - **Power:** lock, sleep, restart or shut down. Each asks first.
 - **Saved commands:** keep the scripts you run often and start them with one tap.
+- **Clipboard:** copy text from a Mac or Linux computer or send it there without opening its screen. Linux needs `wl-clipboard` or `xclip`.
 
 <table align="center">
   <tr>

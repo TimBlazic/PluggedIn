@@ -12,6 +12,10 @@
             if command == system.processListCommand { return output(processes(of: host.platform)) }
             if command == system.machineCommand { return output("") }
             if command == system.diskLockCommand { return output("filevault true\nversion 26.2\n") }
+            if let clipboard = system.clipboard {
+                if command == clipboard.read { return output("Text from \(host.name)") }
+                if command.body == clipboard.write("").body { return output("") }
+            }
             if case .script(let text) = command.body, text.contains("qlmanage") {
                 return CommandResult(exitStatus: 0, standardOutput: thumbnail(wide: text.contains(".jpg")))
             }

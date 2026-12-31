@@ -9,7 +9,16 @@ enum MacPasteboard {
     static let contentMessage: UInt8 = 0x1F
     static let changedStatus = 2
 
+    struct Content: Equatable {
+        /// Empty in an archive that holds only types.
+        var text: String
+        var isPrivate = false
+    }
+
     private static let textType = Array("public.utf8-plain-text".utf8)
+    /// Marks passwords, by an agreement between password managers: https://nspasteboard.org
+    private static let privateTypes = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
+        .map { Array($0.utf8) }
     private static let maximumEntries = 1024
 
     /// Says which of Apple's messages we understand, then asks to hear about clipboard changes.
@@ -37,13 +46,15 @@ enum MacPasteboard {
             + RFBMessage.uint32(UInt32(packed.count)) + packed
     }
 
-    /// Finds the text in a clipboard archive. It is empty in an archive that holds only types.
-    static func text(in packed: [UInt8], archiveSize: Int) throws(RFBError) -> String? {
+    /// Finds the text in a clipboard archive.
+    static func content(in packed: [UInt8], archiveSize: Int) throws(RFBError) -> Content? {
         guard archiveSize > 0 else { return nil }
         let inflater = try ZlibInflater()
         inflater.beginMessage(packed)
         var archive = ArchiveReader(bytes: try inflater.bytes(archiveSize))
 
+        var text: String?
+        var isPrivate = false
         for _ in 0..<(try archive.count(upTo: maximumEntries)) {
             let type = try archive.field()
             _ = try archive.uint32()
@@ -52,9 +63,10 @@ enum MacPasteboard {
                 _ = try archive.field()
             }
             let content = try archive.field()
-            if type.elementsEqual(textType) { return String(bytes: content, encoding: .utf8) }
+            if text == nil, type.elementsEqual(textType) { text = String(bytes: content, encoding: .utf8) }
+            if privateTypes.contains(where: type.elementsEqual) { isPrivate = true }
         }
-        return nil
+        return text.map { Content(text: $0, isPrivate: isPrivate) }
     }
 
     private static func counted(_ bytes: [UInt8]) -> [UInt8] {
