@@ -82,6 +82,8 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 
 - **Commands as a conversation:** each command is a bubble, with its output below.
 - **A full terminal** is one tap away, with a row for esc, tab, ctrl, alt, arrows and symbols.
+- **Keeps running:** leave the app or lose the connection, and the full terminal carries on where you left it. Macs can do this already; Linux needs `tmux` or `screen`. On Windows the terminal ends with the connection.
+- **Tells you when it's done:** ask for a notification when a command finishes or an AI agent such as Claude Code waits for you.
 - **Asks first** before it pastes several lines, opens a link or lets a program copy to your clipboard.
 
 <table align="center">

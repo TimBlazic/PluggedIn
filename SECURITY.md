@@ -16,3 +16,5 @@ The rules the code must follow are in [the architecture](docs/architecture.md#se
 - With the Mac app, your iPhone trusts what iCloud Keychain says about your Macs, including their identity. Someone who controls another device on your Apple Account could offer your iPhone a computer of their own there. They can't get into your Mac that way, because every iPhone still needs your Touch ID or password on it.
 - The Mac app doesn't change how your Mac accepts logins. Remote Login that you turn on yourself accepts passwords from every network the Mac is in. `setup.sh` limits them to Tailscale if it is the one that turns Remote Login on.
 - Commands you save in the app are not in the phone's backups, so they don't move to a new phone.
+- A terminal that keeps running stays open on the computer, logged in as you, until you end it or restart the computer. Its socket and settings are in `~/.pluggedin`, which only your account and administrators can open. Turn off **Keep running** in the terminal's menu if you don't want this.
+- A notification shows the name of the computer and of the program on the lock screen, never the command's arguments or output.
