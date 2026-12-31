@@ -89,6 +89,7 @@ struct RemoteScreenModelTests {
             connector: connector,
             credentials: credentials,
             engines: [],
+            unlocker: unlocker(connector: connector),
             pasteboard: pasteboard
         )
         model.connect()
@@ -236,8 +237,18 @@ struct RemoteScreenModelTests {
             connector: connector ?? self.connector,
             credentials: credentials,
             engines: [engines],
+            unlocker: unlocker(connector: connector ?? self.connector),
             pasteboard: pasteboard,
             defaults: defaults
+        )
+    }
+
+    private func unlocker(connector: any HostConnecting) -> ScreenUnlocker {
+        ScreenUnlocker(
+            host: host,
+            connector: connector,
+            credentials: credentials,
+            owner: FakeOwnerAuthenticator()
         )
     }
 

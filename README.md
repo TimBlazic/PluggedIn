@@ -49,6 +49,7 @@ Everything travels through one SSH connection inside your own [Tailscale](https:
 - **Gestures you know:** scroll with two fingers, pinch to zoom, and swipe with three fingers to change desktops or open Mission Control.
 - **One tap** for Spotlight, Mission Control, the next desktop and switching apps. Windows and Linux get their own versions, such as the Start menu and Task View.
 - **A full keyboard** with esc, ctrl, opt, cmd, tab, arrows and function keys, and shortcuts such as Ctrl+Alt+Delete.
+- **Unlock a Mac with one tap.** Confirm with Face ID, and the app types the password you saved on its lock screen.
 - **Shared clipboard:** copy text from the computer or send it there. Turn on **Share automatically** for a computer, and what you copy moves both ways while its screen is open.
 - **Turn it sideways** for a larger picture.
 

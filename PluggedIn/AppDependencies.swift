@@ -12,6 +12,8 @@ struct AppDependencies {
     var trust: any HostTrustStore
     var credentials: any CredentialStore
     var owner: any OwnerAuthenticating
+    /// Separate from ``owner``, so unlocking a computer always asks and never closes the app.
+    var unlockOwner: any OwnerAuthenticating
     var pairing: any HostPairing
     var exchange: any PairingExchange
     var sessions: SessionPool
@@ -38,6 +40,7 @@ struct AppDependencies {
             trust: trust,
             credentials: credentials,
             owner: owner,
+            unlockOwner: DeviceOwnerAuthenticator(),
             pairing: connector,
             exchange: CloudPairingExchange(group: Bundle.main.sharedKeychainGroup),
             sessions: SessionPool(connector: connector),
@@ -65,6 +68,7 @@ struct AppDependencies {
                 trust: trust,
                 credentials: InMemoryCredentialStore(),
                 owner: FakeOwnerAuthenticator(),
+                unlockOwner: FakeOwnerAuthenticator(),
                 pairing: connector,
                 exchange: exchange,
                 sessions: SessionPool(connector: connector),

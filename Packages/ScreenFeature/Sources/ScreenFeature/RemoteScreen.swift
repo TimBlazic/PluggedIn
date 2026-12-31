@@ -7,18 +7,27 @@ public struct RemoteScreen: View {
     @State private var model: RemoteScreenModel
     @Environment(\.scenePhase) private var scenePhase
 
+    /// - Parameter unlockOwner: Asks for Face ID each time the owner unlocks the computer, so it can't be the
+    ///   one that keeps the whole app unlocked.
     public init(
         host: Host,
         connector: any HostConnecting,
         credentials: any CredentialStore,
-        engines: [any ScreenEngineProviding]
+        engines: [any ScreenEngineProviding],
+        unlockOwner: any OwnerAuthenticating
     ) {
         _model = State(
             initialValue: RemoteScreenModel(
                 host: host,
                 connector: connector,
                 credentials: credentials,
-                engines: engines
+                engines: engines,
+                unlocker: ScreenUnlocker(
+                    host: host,
+                    connector: connector,
+                    credentials: credentials,
+                    owner: unlockOwner
+                )
             )
         )
     }
@@ -46,7 +55,7 @@ public struct RemoteScreen: View {
                 presenting: model.notice
             ) { _ in
             } message: { notice in
-                Text(notice.rawValue)
+                Text(notice.text)
             }
     }
 
@@ -71,7 +80,8 @@ public struct RemoteScreen: View {
                 host: Host.samples[0],
                 connector: FakeHostConnector(),
                 credentials: InMemoryCredentialStore(),
-                engines: [FakeScreenEngineProvider()]
+                engines: [FakeScreenEngineProvider()],
+                unlockOwner: FakeOwnerAuthenticator()
             )
         }
     }
